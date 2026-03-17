@@ -22,3 +22,6 @@ firmware/build/
 # Misc temp
 *.tmp
 *.temp
+
+# Local worktrees
+.worktrees/
