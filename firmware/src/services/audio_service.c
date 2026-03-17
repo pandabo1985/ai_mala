@@ -62,11 +62,8 @@ static void audio_work_handler(struct k_work *work)
             audio_state.frame_count++;
             audio_state.duration_ms = audio_state.frame_count * AUDIO_FRAME_DURATION_MS;
 
-            /* Check if maximum duration reached */
-            if (audio_state.duration_ms >= AUDIO_MAX_DURATION_MS) {
-                LOG_INF("Maximum recording duration reached (%u ms)", audio_state.duration_ms);
-                audio_stop_recording();
-            }
+            /* Note: State machine controls recording lifecycle */
+            /* Do not auto-stop here to avoid race conditions */
         }
     }
 }

@@ -55,3 +55,8 @@ uint8_t rms_to_brightness(float rms)
 
     return (uint8_t)brightness_float;
 }
+
+void rms_service_reset(void)
+{
+    rms_filtered = 0.0f;
+}

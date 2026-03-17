@@ -34,6 +34,13 @@ static struct {
 static void mic_generate_fake_frame(void)
 {
     static uint16_t counter = 0;
+
+    /* Check for buffer overrun */
+    if (mic_state.frame_ready) {
+        LOG_WRN("Frame overrun - previous frame not consumed");
+        return;  /* Drop new frame to prevent overwrite */
+    }
+
     int16_t *buf = mic_state.buffers[mic_state.write_idx];
 
     /* Generate simple sine-like pattern for testing */

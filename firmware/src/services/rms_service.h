@@ -40,3 +40,11 @@ float rms_lowpass(float rms);
  * @return Brightness level (0-255)
  */
 uint8_t rms_to_brightness(float rms);
+
+/**
+ * @brief Reset RMS service state
+ *
+ * Resets the lowpass filter state to zero. Should be called at the
+ * start of each new recording to prevent carryover from previous recordings.
+ */
+void rms_service_reset(void);

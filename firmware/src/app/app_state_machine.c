@@ -14,8 +14,7 @@
 #ifdef CONFIG_ZTEST
 #include "fake_motion_service.h"
 #else
-/* Real motion service will be included here in Task 6 */
-/* #include "../services/motion_service.h" */
+#include "../services/motion_service.h"
 #endif
 
 /* State machine context */
@@ -113,10 +112,17 @@ static void state_transition(app_state_t new_state)
     case APP_CONFIRM_WINDOW:
         export_mark_event("confirm");
         light_set_mode(LIGHT_BREATH);
+#ifndef CONFIG_ZTEST
+        motion_reset_angle();
+#else
+        fake_motion_reset();
+#endif
         break;
     case APP_RECORDING:
         export_mark_event("recording");
         light_set_mode(LIGHT_RMS_RESONANCE);
+        /* Reset RMS filter state for new recording */
+        rms_service_reset();
         /* Start audio recording */
         audio_start_recording();
         break;
