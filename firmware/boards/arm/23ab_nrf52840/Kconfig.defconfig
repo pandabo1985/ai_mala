@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# 23AB nRF52840 Board Kconfig
+
+if BOARD_23AB_NRF52840
+
+config BOARD
+	default "23ab_nrf52840"
+
+endif # BOARD_23AB_NRF52840

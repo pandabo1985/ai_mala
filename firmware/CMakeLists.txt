@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+
+cmake_minimum_required(VERSION 3.20.0)
+
+find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
+project(23ab_firmware)
+
+target_sources(app PRIVATE
+    src/main.c
+    src/board/board_config.c
+    src/drivers/drv_log.c
+    src/drivers/drv_led_pwm.c
+    src/drivers/drv_bmi270.c
+    src/drivers/drv_pdm_mic.c
+    src/services/light_service.c
+    src/services/rms_service.c
+    src/services/motion_service.c
+    src/services/audio_service.c
+    src/services/export_service.c
+    src/app/app_state_machine.c
+    src/app/board_self_test.c
+)

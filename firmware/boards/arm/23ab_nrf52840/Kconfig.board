@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# 23AB nRF52840 Board Definition
+
+CONFIG_BOARD_23AB_NRF52840=y
