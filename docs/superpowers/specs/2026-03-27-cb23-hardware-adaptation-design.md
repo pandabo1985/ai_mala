@@ -37,8 +37,8 @@
 
 | 信号 | MCU 引脚 | 说明 |
 |------|---------|------|
-| IMU_SDA | P1.08 | I2C 数据线（与电量计共享总线） |
-| IMU_SCL | P1.09 | I2C 时钟线（与电量计共享总线） |
+| IMU_SDA | P1.08 | I2C 数据线（独立 I2C0 总线，不与电量计共享） |
+| IMU_SCL | P1.09 | I2C 时钟线（独立 I2C0 总线，不与电量计共享） |
 | INT_1 | P0.12 | 运动检测中断 |
 | INT_2 | P0.13 | 高 G 加速度检测中断 |
 
@@ -118,6 +118,16 @@ pwm0_default: pwm0_default {
 };
 ```
 
+**PWM 通道与 LED 颜色映射表**（`drv_led_pwm.c` 中 DT alias 对应关系）：
+
+| PWM 通道 | DT alias | LED 颜色 | GPIO 引脚 |
+|---------|---------|---------|----------|
+| PWM_OUT0 (ch0) | `pwm-led-r` | LED_R 红色 | P0.30 |
+| PWM_OUT1 (ch1) | `pwm-led-g` | LED_G 绿色 | P0.29 |
+| PWM_OUT2 (ch2) | `pwm-led-b` | LED_B 蓝色 | P0.28 |
+
+`drv_led_pwm.c` 中 `PWM_DT_SPEC_GET_OR(DT_ALIAS(pwm_led_r), {0})` 等宏通过上述 alias 绑定通道，无需修改驱动代码逻辑，仅需更新 DTS pinctrl。
+
 #### 4.1.4 I2C0 修正（IMU，P1.08/P1.09）
 
 ```dts
@@ -195,11 +205,22 @@ pdm0_default: pdm0_default {
 
 #### 4.2.2 `imu_init()` 真实实现逻辑
 
-1. `DEVICE_DT_GET(DT_NODELABEL(imu))` 获取 I2C 设备绑定，检查 `device_is_ready()`
-2. 读 `CHIP_ID` 寄存器，校验 `== 0x24`，不符则返回 `false`
-3. 写 `GYR_CONF = 0xA9`：ODR 100Hz，±2000°/s，过滤器正常功耗模式
-4. 写 `INT1_IO_CTRL = 0x0A`：INT1 推挽输出，高电平有效，使能
-5. 通过 `FEAT_PAGE` 写入双击检测配置（阈值 / 时间窗口）
+**设备绑定宏（在 `.c` 文件顶部定义）**：
+
+```c
+/* 通过 DTS nodelabel 获取 I2C 控制器设备 */
+static const struct device *i2c_dev = DEVICE_DT_GET(DT_BUS(DT_NODELABEL(imu)));
+/* BMI270 I2C 地址（来自 DTS reg = <0x68>）*/
+#define BMI270_ADDR  DT_REG_ADDR(DT_NODELABEL(imu))  /* 0x68 */
+```
+
+**初始化步骤**：
+
+1. `device_is_ready(i2c_dev)` 检查总线就绪
+2. `i2c_reg_read_byte(i2c_dev, BMI270_ADDR, BMI270_REG_CHIP_ID, &id)`，校验 `id == 0x24`，不符则返回 `false`
+3. `i2c_reg_write_byte(i2c_dev, BMI270_ADDR, BMI270_REG_GYR_CONF, 0xA9)`：ODR 100Hz，±2000°/s
+4. `i2c_reg_write_byte(i2c_dev, BMI270_ADDR, BMI270_REG_INT1_IO_CTRL, 0x0A)`：INT1 推挽输出，高电平有效
+5. 通过 `BMI270_REG_FEAT_PAGE` 写入双击检测配置（阈值 / 时间窗口）
 
 #### 4.2.3 `imu_read_gyro()` 真实实现逻辑
 
@@ -287,6 +308,7 @@ void fuel_gauge_clear_alert(void);  /* 清除告警标志 */
 | `firmware/src/drivers/drv_pdm_mic.c` | 修改 | 填充真实 Zephyr DMIC API 路径 |
 | `firmware/src/drivers/drv_fuel_gauge.c` | 新建 | 电量计驱动骨架实现 |
 | `firmware/src/drivers/drv_fuel_gauge.h` | 新建 | 电量计驱动接口定义 |
+| `firmware/CMakeLists.txt` | 修改 | 新增 `src/drivers/drv_fuel_gauge.c` 到 app target |
 | `firmware/src/app/board_self_test.c` | 修改 | 新增电量计初始化自检项 |
 | `firmware/prj.conf` | 修改 | 移除 `CONFIG_SPI`，新增 `CONFIG_FUEL_GAUGE_MAX17048` |
 
