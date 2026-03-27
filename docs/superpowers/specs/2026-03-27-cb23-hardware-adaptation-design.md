@@ -42,7 +42,9 @@
 | INT_1 | P0.12 | 运动检测中断 |
 | INT_2 | P0.13 | 高 G 加速度检测中断 |
 
-### 2.3 麦克风（PDM）引脚
+> **注意**：参考文档 `37-设计-核心IC清单与引脚分配表.md` 第 2.2 节和 2.5 节均标注了"与对方共享"，但 IMU（P1.08/P1.09）和电量计（P0.20/P0.21）物理引脚地址不同，不可能共享同一 I2C 总线。该备注为原始文档笔误。本文档以真实引脚地址为准，采用双总线分离方案：IMU 走 I2C0，电量计走 I2C1。
+
+
 
 | 信号 | MCU 引脚 | 说明 |
 |------|---------|------|
@@ -133,6 +135,12 @@ pwm0_default: pwm0_default {
 ```dts
 &i2c0 {
     /* IMU I2C: P1.08(SDA), P1.09(SCL) */
+    status = "okay";
+    pinctrl-0 = <&i2c0_default>;
+    pinctrl-1 = <&i2c0_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-frequency = <I2C_BITRATE_FAST>;
+
     imu: bmi270@68 {
         compatible = "bosch,bmi270";  /* 修正 compatible */
         reg = <0x68>;
@@ -144,6 +152,14 @@ i2c0_default: i2c0_default {
     group1 {
         psels = <NRF_PSEL(TWIM_SDA, 1, 8)>,   /* P1.08 */
                 <NRF_PSEL(TWIM_SCL, 1, 9)>;   /* P1.09 */
+    };
+};
+
+i2c0_sleep: i2c0_sleep {
+    group1 {
+        psels = <NRF_PSEL(TWIM_SDA, 1, 8)>,
+                <NRF_PSEL(TWIM_SCL, 1, 9)>;
+        low-power-enable;
     };
 };
 ```
@@ -247,16 +263,17 @@ static const struct device *i2c_dev = DEVICE_DT_GET(DT_BUS(DT_NODELABEL(imu)));
 ```c
 /* mic_init() */
 const struct device *dmic_dev = DEVICE_DT_GET(DT_NODELABEL(dmic0));
-struct dmic_cfg cfg = {
-    .io = { .pdm_clk_freq = 1000000U },  /* 1MHz PDM 时钟 */
-    .streams = &stream,
-    .channel = { .req_num_streams = 1 },
-};
+/* stream 必须先于 cfg 声明，因为 cfg.streams 引用 &stream */
 struct pcm_stream_cfg stream = {
     .pcm_rate = 8000,         /* 8kHz 采样率 */
     .pcm_width = 16,          /* 16-bit */
     .block_size = 800,        /* 400 samples × 2 bytes */
     .mem_slab = &mic_slab,    /* Zephyr 内存 slab */
+};
+struct dmic_cfg cfg = {
+    .io = { .pdm_clk_freq = 1000000U },  /* 1MHz PDM 时钟 */
+    .streams = &stream,
+    .channel = { .req_num_streams = 1 },
 };
 dmic_configure(dmic_dev, &cfg);
 ```
@@ -310,7 +327,7 @@ void fuel_gauge_clear_alert(void);  /* 清除告警标志 */
 | `firmware/src/drivers/drv_fuel_gauge.h` | 新建 | 电量计驱动接口定义 |
 | `firmware/CMakeLists.txt` | 修改 | 新增 `src/drivers/drv_fuel_gauge.c` 到 app target |
 | `firmware/src/app/board_self_test.c` | 修改 | 新增电量计初始化自检项 |
-| `firmware/prj.conf` | 修改 | 移除 `CONFIG_SPI`，新增 `CONFIG_FUEL_GAUGE_MAX17048` |
+| `firmware/prj.conf` | 修改 | 移除 `CONFIG_SPI`；电量计 Kconfig 符号以实际 Zephyr/NCS 版本为准（MAX17048 在部分版本通过 DTS compatible 自动启用，无需手动设置） |
 
 **不改动文件**（上层服务接口稳定）：
 - `motion_service.c/.h`
