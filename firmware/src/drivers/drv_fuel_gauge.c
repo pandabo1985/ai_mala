@@ -35,6 +35,7 @@ uint8_t fuel_gauge_get_soc(void)
         return 100;  /* 骨架：返回满电 */
     }
     /* TODO: 读 SOC 寄存器（MAX17048 = 0x04），转换为百分比 */
+    /* NOTE: 真实实现必须将返回值 clamp 到 0-100 范围 */
     return 100;
 }
 

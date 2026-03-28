@@ -15,8 +15,8 @@
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 
-/* 2 个缓冲块，每块 800 字节（400 samples × 2 bytes），4 字节对齐 */
-K_MEM_SLAB_DEFINE(mic_slab, 800, 2, 4);
+/* 2 个缓冲块，每块 MIC_SAMPLES_PER_FRAME × sizeof(int16_t) 字节，4 字节对齐 */
+K_MEM_SLAB_DEFINE(mic_slab, (MIC_SAMPLES_PER_FRAME * sizeof(int16_t)), 2, 4);
 
 static const struct device *dmic_dev;
 #endif /* !CONFIG_PDM_MIC_FAKE_MODE */
