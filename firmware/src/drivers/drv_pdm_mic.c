@@ -114,6 +114,10 @@ bool mic_init(void)
         return false;
     }
     mic_state.initialized = true;
+    mic_state.running = false;
+    mic_state.write_idx = 0;
+    mic_state.read_idx = 0;
+    mic_state.frame_ready = false;
     LOG_INF("Microphone initialized (real DMIC)");
     return true;
 #endif
@@ -165,7 +169,9 @@ bool mic_start(void)
         LOG_ERR("DMIC start failed");
         return false;
     }
-    mic_state.running = true;
+    mic_state.write_idx = 0;
+    mic_state.read_idx = 0;
+    mic_state.frame_ready = false;
     k_timer_start(&mic_real_timer, K_MSEC(50), K_MSEC(50));
 #endif
 
@@ -188,8 +194,6 @@ void mic_stop(void)
 #else
     dmic_trigger(dmic_dev, DMIC_TRIGGER_STOP);
     k_timer_stop(&mic_real_timer);
-    mic_state.running = false;
-    mic_state.frame_ready = false;
 #endif
 
     mic_state.running = false;
