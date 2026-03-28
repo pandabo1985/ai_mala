@@ -9,6 +9,7 @@
 #include "drivers/drv_led_pwm.h"
 #include "drivers/drv_bmi270.h"
 #include "drivers/drv_pdm_mic.h"
+#include "drivers/drv_fuel_gauge.h"
 
 bool board_self_test_run(void)
 {
@@ -45,6 +46,14 @@ bool board_self_test_run(void)
     } else {
         log_error("[TEST] mic fail (init failed)");
         all_pass = false;
+    }
+
+    // Test 4: Fuel gauge I2C communication
+    if (fuel_gauge_init()) {
+        log_info("[TEST] fuel gauge pass");
+    } else {
+        log_warn("[TEST] fuel gauge not detected (check I2C1 P0.20/P0.21) — non-fatal");
+        /* 电量计失败不计入 all_pass，型号待确认 */
     }
 
     // Summary
