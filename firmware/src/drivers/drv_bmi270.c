@@ -9,17 +9,23 @@
 
 #include "drv_bmi270.h"
 #include <zephyr/kernel.h>
+#include <zephyr/drivers/i2c.h>
+#include <zephyr/device.h>
+#include <zephyr/devicetree.h>
+
+static const struct device *i2c_dev;
+#define BMI270_ADDR  DT_REG_ADDR(DT_NODELABEL(imu))  /* 0x68 */
 
 /* BMI270 I2C address and registers */
 #define BMI270_I2C_ADDR         0x68
 #define BMI270_CHIP_ID_REG      0x00
 #define BMI270_CHIP_ID_VALUE    0x24
-#define BMI270_GYRO_X_LSB       0x12
-#define BMI270_GYRO_X_MSB       0x13
-#define BMI270_GYRO_Y_LSB       0x14
-#define BMI270_GYRO_Y_MSB       0x15
-#define BMI270_GYRO_Z_LSB       0x16
-#define BMI270_GYRO_Z_MSB       0x17
+#define BMI270_GYRO_X_LSB       0x0C
+#define BMI270_GYRO_X_MSB       0x0D
+#define BMI270_GYRO_Y_LSB       0x0E
+#define BMI270_GYRO_Y_MSB       0x0F
+#define BMI270_GYRO_Z_LSB       0x10
+#define BMI270_GYRO_Z_MSB       0x11
 
 /* Gyro sensitivity: 16.4 LSB/(deg/s) for ±2000 deg/s range */
 #define GYRO_SENSITIVITY        16.4f
@@ -68,12 +74,25 @@ bool imu_init(void)
     fake_imu_reset();
     return true;
 #else
-    /* TODO: Real I2C initialization
-     * 1. Get I2C device binding
-     * 2. Verify chip ID
-     * 3. Configure gyro range and ODR
-     * 4. Enable double tap detection
-     */
+    i2c_dev = DEVICE_DT_GET(DT_BUS(DT_NODELABEL(imu)));
+    if (!device_is_ready(i2c_dev)) {
+        return false;
+    }
+    uint8_t chip_id = 0;
+    if (i2c_reg_read_byte(i2c_dev, BMI270_ADDR, BMI270_CHIP_ID_REG, &chip_id) != 0) {
+        return false;
+    }
+    if (chip_id != BMI270_CHIP_ID_VALUE) {
+        return false;
+    }
+    /* 配置陀螺仪：ODR 100Hz，±2000°/s */
+    if (i2c_reg_write_byte(i2c_dev, BMI270_ADDR, 0x42, 0xA9) != 0) {
+        return false;
+    }
+    /* 使能 INT1：推挽输出，高电平有效 */
+    if (i2c_reg_write_byte(i2c_dev, BMI270_ADDR, 0x53, 0x0A) != 0) {
+        return false;
+    }
     initialized = true;
     return true;
 #endif
@@ -109,14 +128,16 @@ bool imu_read_gyro(float *gx, float *gy, float *gz)
     *gz = fake_gyro_z;
     return true;
 #else
-    /* TODO: Real I2C read from gyro data registers
-     * 1. Read 6 bytes from GYRO_X_LSB
-     * 2. Convert to signed 16-bit values
-     * 3. Apply sensitivity scaling
-     */
-    *gx = 0.0f;
-    *gy = 0.0f;
-    *gz = 0.0f;
+    uint8_t buf[6];
+    if (i2c_burst_read(i2c_dev, BMI270_ADDR, BMI270_GYRO_X_LSB, buf, 6) != 0) {
+        return false;
+    }
+    int16_t raw_x = (int16_t)((buf[1] << 8) | buf[0]);
+    int16_t raw_y = (int16_t)((buf[3] << 8) | buf[2]);
+    int16_t raw_z = (int16_t)((buf[5] << 8) | buf[4]);
+    *gx = (float)raw_x / GYRO_SENSITIVITY;
+    *gy = (float)raw_y / GYRO_SENSITIVITY;
+    *gz = (float)raw_z / GYRO_SENSITIVITY;
     return true;
 #endif
 }
@@ -133,9 +154,10 @@ bool imu_is_double_tap(void)
     fake_double_tap = false;
     return tap;
 #else
-    /* TODO: Real I2C read from interrupt status register
-     * Check double tap interrupt bit and clear it
-     */
-    return false;
+    uint8_t status = 0;
+    if (i2c_reg_read_byte(i2c_dev, BMI270_ADDR, 0x1D, &status) != 0) {
+        return false;
+    }
+    return (status & BIT(2)) != 0;
 #endif
 }
