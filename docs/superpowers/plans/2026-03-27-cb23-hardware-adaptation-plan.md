@@ -44,6 +44,12 @@
 ```
 同时在 `prj.conf` 中删除 `CONFIG_SPI=y` 一行。
 
+> **关于电量计 Kconfig**：MAX17048 在 Zephyr/NCS 部分版本通过 DTS `compatible = "maxim,max17048"` 自动启用，无需手动添加 Kconfig。如果编译时出现 `undefined reference` 或 `DT_HAS_COMPAT_STATUS_OKAY` 相关错误，则在 `prj.conf` 中添加：
+> ```
+> CONFIG_MAX17048=y
+> ```
+> 以当前 NCS 版本的编译结果为准。
+
 - [ ] **Step 1.2：修正 LED GPIO 引脚（P0.13/14/15 → P0.30/29/28）**
 
 ```dts
@@ -253,12 +259,25 @@ static const struct device *i2c_dev;
     return true;
 ```
 
-- [ ] **Step 2.3：实现 `imu_read_gyro()` 真实路径**
+- [ ] **Step 2.3：修正陀螺仪寄存器地址定义，实现 `imu_read_gyro()` 真实路径**
 
-替换 `imu_read_gyro()` 的 `#else` 分支：
+> **重要**：`drv_bmi270.c` 现有代码中 `BMI270_GYRO_X_LSB` 定义为 `0x12`，但 BMI270 datasheet 陀螺仪数据寄存器起始地址为 `0x0C`（`DATA_8`）。必须先修正宏定义，再使用它。
+
+先修正寄存器地址宏（在文件顶部定义区）：
+```c
+/* 修正：BMI270 陀螺仪数据起始寄存器为 0x0C（DATA_8），非 0x12 */
+#define BMI270_GYRO_X_LSB   0x0C
+#define BMI270_GYRO_X_MSB   0x0D
+#define BMI270_GYRO_Y_LSB   0x0E
+#define BMI270_GYRO_Y_MSB   0x0F
+#define BMI270_GYRO_Z_LSB   0x10
+#define BMI270_GYRO_Z_MSB   0x11
+```
+
+然后替换 `imu_read_gyro()` 的 `#else` 分支：
 ```c
     uint8_t buf[6];
-    /* 连续读陀螺仪 X/Y/Z 各 2 字节（小端序） */
+    /* 连续读陀螺仪 X/Y/Z 各 2 字节（小端序），起始地址 0x0C */
     if (i2c_burst_read(i2c_dev, BMI270_ADDR, BMI270_GYRO_X_LSB, buf, 6) != 0) {
         return false;
     }
@@ -546,6 +565,8 @@ git commit -m "driver: add fuel gauge skeleton driver (MAX17048, I2C1)"
 
 读取 `firmware/src/app/board_self_test.c`，在现有自检项之后添加：
 ```c
+/* include 路径相对于 board_self_test.c 所在目录 src/app/，
+   引用同级 drivers/ 目录使用 "../drivers/" 前缀 */
 #include "../drivers/drv_fuel_gauge.h"
 
 /* 在 board_self_test_run() 函数中添加 */
@@ -555,6 +576,8 @@ if (!fuel_ok) {
     /* 不将 fuel gauge 失败算作致命错误，硬件型号待确认 */
 }
 ```
+
+> **注意**：Zephyr 构建系统中 include 路径通常通过 CMakeLists.txt 的 `target_include_directories` 配置；如果项目已配置 `src/` 为 include 根目录，可改用 `"drivers/drv_fuel_gauge.h"`。检查现有驱动的 include 方式（如 `drv_log.h`），与之保持一致。
 
 - [ ] **Step 5.2：运行全部 fake 模式单元测试**
 
@@ -603,9 +626,11 @@ git commit -m "app: add fuel gauge to board self-test"
 - [ ] fake 模式单元测试全部 PASS
 
 **电量计（Task 4）**
-- [ ] `drv_fuel_gauge.h/.c` 存在且接口完整
-- [ ] `CMakeLists.txt` 已注册
+- [ ] `drv_fuel_gauge.h/.c` 存在且接口完整（4个函数均有声明和实现）
+- [ ] `CMakeLists.txt` 已注册 `drv_fuel_gauge.c`
 - [ ] 骨架 `fuel_gauge_init()` 编译通过
+- [ ] `fuel_gauge_get_soc()` 返回值在 0-100 范围内（骨架返回 100）
+- [ ] `fuel_gauge_clear_alert()` 编译无错误
 
 **自检集成（Task 5）**
 - [ ] `board_self_test.c` 包含电量计自检项
