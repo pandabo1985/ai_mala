@@ -25,3 +25,9 @@ firmware/build/
 
 # Local worktrees
 .worktrees/
+
+# Local analysis artifacts
+task_plan.md
+findings.md
+progress.md
+firmware.zip
