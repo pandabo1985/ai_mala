@@ -12,6 +12,7 @@ target_sources(app PRIVATE
     src/drivers/drv_led_pwm.c
     src/drivers/drv_bmi270.c
     src/drivers/drv_pdm_mic.c
+    src/drivers/drv_fuel_gauge.c
     src/services/light_service.c
     src/services/rms_service.c
     src/services/motion_service.c
