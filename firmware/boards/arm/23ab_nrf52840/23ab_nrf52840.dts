@@ -25,15 +25,15 @@
     leds {
         compatible = "gpio-leds";
         led_r: led_0 {
-            gpios = <&gpio0 13 GPIO_ACTIVE_LOW>;
+            gpios = <&gpio0 30 GPIO_ACTIVE_LOW>;
             label = "Red LED";
         };
         led_g: led_1 {
-            gpios = <&gpio0 14 GPIO_ACTIVE_LOW>;
+            gpios = <&gpio0 29 GPIO_ACTIVE_LOW>;
             label = "Green LED";
         };
         led_b: led_2 {
-            gpios = <&gpio0 15 GPIO_ACTIVE_LOW>;
+            gpios = <&gpio0 28 GPIO_ACTIVE_LOW>;
             label = "Blue LED";
         };
     };
@@ -78,19 +78,26 @@
     pinctrl-names = "default", "sleep";
     clock-frequency = <I2C_BITRATE_FAST>;
 
-    imu: imu@68 {
-        compatible = "invensense,icm42605";
+    imu: bmi270@68 {
+        compatible = "bosch,bmi270";
         reg = <0x68>;
-        int-gpios = <&gpio0 16 GPIO_ACTIVE_HIGH>;
+        int-gpios = <&gpio0 12 GPIO_ACTIVE_HIGH>;
     };
 };
 
-&spi1 {
-    compatible = "nordic,nrf-spi";
+&i2c1 {
+    compatible = "nordic,nrf-twi";
     status = "okay";
-    pinctrl-0 = <&spi1_default>;
-    pinctrl-1 = <&spi1_sleep>;
+    pinctrl-0 = <&i2c1_default>;
+    pinctrl-1 = <&i2c1_sleep>;
     pinctrl-names = "default", "sleep";
+    clock-frequency = <I2C_BITRATE_FAST>;
+
+    fuel_gauge: fuel_gauge@36 {
+        compatible = "maxim,max17048";
+        reg = <0x36>;
+        alert-gpios = <&gpio0 22 GPIO_ACTIVE_LOW>;
+    };
 };
 
 &pwm0 {
@@ -151,64 +158,62 @@
 
     i2c0_default: i2c0_default {
         group1 {
-            psels = <NRF_PSEL(TWIM_SDA, 0, 26)>,
-                    <NRF_PSEL(TWIM_SCL, 0, 27)>;
+            psels = <NRF_PSEL(TWIM_SDA, 1, 8)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 9)>;
         };
     };
 
     i2c0_sleep: i2c0_sleep {
         group1 {
-            psels = <NRF_PSEL(TWIM_SDA, 0, 26)>,
-                    <NRF_PSEL(TWIM_SCL, 0, 27)>;
+            psels = <NRF_PSEL(TWIM_SDA, 1, 8)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 9)>;
             low-power-enable;
         };
     };
 
-    spi1_default: spi1_default {
+    i2c1_default: i2c1_default {
         group1 {
-            psels = <NRF_PSEL(SPIM_SCK, 0, 28)>,
-                    <NRF_PSEL(SPIM_MOSI, 0, 29)>,
-                    <NRF_PSEL(SPIM_MISO, 0, 30)>;
+            psels = <NRF_PSEL(TWIM_SDA, 0, 20)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 21)>;
         };
     };
 
-    spi1_sleep: spi1_sleep {
+    i2c1_sleep: i2c1_sleep {
         group1 {
-            psels = <NRF_PSEL(SPIM_SCK, 0, 28)>,
-                    <NRF_PSEL(SPIM_MOSI, 0, 29)>,
-                    <NRF_PSEL(SPIM_MISO, 0, 30)>;
+            psels = <NRF_PSEL(TWIM_SDA, 0, 20)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 21)>;
             low-power-enable;
         };
     };
 
     pwm0_default: pwm0_default {
         group1 {
-            psels = <NRF_PSEL(PWM_OUT0, 0, 13)>,
-                    <NRF_PSEL(PWM_OUT1, 0, 14)>,
-                    <NRF_PSEL(PWM_OUT2, 0, 15)>;
+            psels = <NRF_PSEL(PWM_OUT0, 0, 30)>,
+                    <NRF_PSEL(PWM_OUT1, 0, 29)>,
+                    <NRF_PSEL(PWM_OUT2, 0, 28)>;
         };
     };
 
     pwm0_sleep: pwm0_sleep {
         group1 {
-            psels = <NRF_PSEL(PWM_OUT0, 0, 13)>,
-                    <NRF_PSEL(PWM_OUT1, 0, 14)>,
-                    <NRF_PSEL(PWM_OUT2, 0, 15)>;
+            psels = <NRF_PSEL(PWM_OUT0, 0, 30)>,
+                    <NRF_PSEL(PWM_OUT1, 0, 29)>,
+                    <NRF_PSEL(PWM_OUT2, 0, 28)>;
             low-power-enable;
         };
     };
 
     pdm0_default: pdm0_default {
         group1 {
-            psels = <NRF_PSEL(PDM_CLK, 0, 31)>,
-                    <NRF_PSEL(PDM_DIN, 0, 2)>;
+            psels = <NRF_PSEL(PDM_CLK, 0, 24)>,
+                    <NRF_PSEL(PDM_DIN, 1, 0)>;
         };
     };
 
     pdm0_sleep: pdm0_sleep {
         group1 {
-            psels = <NRF_PSEL(PDM_CLK, 0, 31)>,
-                    <NRF_PSEL(PDM_DIN, 0, 2)>;
+            psels = <NRF_PSEL(PDM_CLK, 0, 24)>,
+                    <NRF_PSEL(PDM_DIN, 1, 0)>;
             low-power-enable;
         };
     };
