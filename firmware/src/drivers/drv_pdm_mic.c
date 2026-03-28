@@ -10,6 +10,16 @@
 #include "drv_pdm_mic.h"
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#ifndef CONFIG_PDM_MIC_FAKE_MODE
+#include <zephyr/drivers/audio/dmic.h>
+#include <zephyr/device.h>
+#include <zephyr/devicetree.h>
+
+/* 2 个缓冲块，每块 800 字节（400 samples × 2 bytes），4 字节对齐 */
+K_MEM_SLAB_DEFINE(mic_slab, 800, 2, 4);
+
+static const struct device *dmic_dev;
+#endif /* !CONFIG_PDM_MIC_FAKE_MODE */
 
 LOG_MODULE_REGISTER(drv_pdm_mic, LOG_LEVEL_INF);
 
@@ -62,6 +72,24 @@ static void mic_fake_timer_handler(struct k_timer *timer)
 }
 
 K_TIMER_DEFINE(mic_fake_timer, mic_fake_timer_handler, NULL);
+#else /* !CONFIG_PDM_MIC_FAKE_MODE */
+static void mic_real_timer_handler(struct k_timer *timer)
+{
+    ARG_UNUSED(timer);
+    if (!mic_state.running || mic_state.frame_ready) {
+        return;
+    }
+    void *buf = NULL;
+    uint32_t size = 0;
+    if (dmic_read(dmic_dev, 0, &buf, &size, K_NO_WAIT) == 0 && buf != NULL) {
+        memcpy(mic_state.buffers[mic_state.write_idx], buf,
+               MIN(size, MIC_SAMPLES_PER_FRAME * 2));
+        k_mem_slab_free(&mic_slab, &buf);
+        mic_state.frame_ready = true;
+        mic_state.write_idx = (mic_state.write_idx + 1) % MIC_NUM_BUFFERS;
+    }
+}
+K_TIMER_DEFINE(mic_real_timer, mic_real_timer_handler, NULL);
 #endif /* CONFIG_PDM_MIC_FAKE_MODE */
 
 bool mic_init(void)
@@ -80,14 +108,14 @@ bool mic_init(void)
     LOG_INF("Sample rate: %d Hz, Frame size: %d samples",
             MIC_SAMPLE_RATE_HZ, MIC_SAMPLES_PER_FRAME);
 
-    /* TODO: Initialize Zephyr PDM device when hardware is available */
-    /* Example:
-     * const struct device *pdm_dev = DEVICE_DT_GET(DT_NODELABEL(pdm0));
-     * if (!device_is_ready(pdm_dev)) {
-     *     LOG_ERR("PDM device not ready");
-     *     return false;
-     * }
-     */
+    dmic_dev = DEVICE_DT_GET(DT_NODELABEL(dmic0));
+    if (!device_is_ready(dmic_dev)) {
+        LOG_ERR("DMIC device not ready");
+        return false;
+    }
+    mic_state.initialized = true;
+    LOG_INF("Microphone initialized (real DMIC)");
+    return true;
 #endif
 
     mic_state.initialized = true;
@@ -117,16 +145,28 @@ bool mic_start(void)
     /* Start fake timer: 50ms period for 8kHz/400 samples */
     k_timer_start(&mic_fake_timer, K_MSEC(50), K_MSEC(50));
 #else
-    /* TODO: Start PDM capture when hardware is available */
-    /* Example:
-     * struct pcm_stream_cfg stream = {
-     *     .pcm_rate = MIC_SAMPLE_RATE_HZ,
-     *     .pcm_width = MIC_BITS_PER_SAMPLE,
-     *     .block_size = MIC_SAMPLES_PER_FRAME * sizeof(int16_t),
-     *     .mem_slab = &pdm_mem_slab,
-     * };
-     * pdm_pcm_start(pdm_dev, &stream);
-     */
+    /* stream 必须先于 cfg 声明 */
+    struct pcm_stream_cfg stream = {
+        .pcm_rate   = MIC_SAMPLE_RATE_HZ,
+        .pcm_width  = MIC_BITS_PER_SAMPLE,
+        .block_size = MIC_SAMPLES_PER_FRAME * 2,
+        .mem_slab   = &mic_slab,
+    };
+    struct dmic_cfg cfg = {
+        .io      = { .pdm_clk_freq = 1000000U },
+        .streams = &stream,
+        .channel = { .req_num_streams = 1 },
+    };
+    if (dmic_configure(dmic_dev, &cfg) != 0) {
+        LOG_ERR("DMIC configure failed");
+        return false;
+    }
+    if (dmic_trigger(dmic_dev, DMIC_TRIGGER_START) != 0) {
+        LOG_ERR("DMIC start failed");
+        return false;
+    }
+    mic_state.running = true;
+    k_timer_start(&mic_real_timer, K_MSEC(50), K_MSEC(50));
 #endif
 
     mic_state.running = true;
@@ -146,10 +186,10 @@ void mic_stop(void)
 #ifdef CONFIG_PDM_MIC_FAKE_MODE
     k_timer_stop(&mic_fake_timer);
 #else
-    /* TODO: Stop PDM capture when hardware is available */
-    /* Example:
-     * pdm_pcm_stop(pdm_dev);
-     */
+    dmic_trigger(dmic_dev, DMIC_TRIGGER_STOP);
+    k_timer_stop(&mic_real_timer);
+    mic_state.running = false;
+    mic_state.frame_ready = false;
 #endif
 
     mic_state.running = false;
