@@ -17,15 +17,14 @@ static const struct device *i2c_dev;
 #define BMI270_ADDR  DT_REG_ADDR(DT_NODELABEL(imu))  /* 0x68 */
 
 /* BMI270 I2C address and registers */
-#define BMI270_I2C_ADDR         0x68
 #define BMI270_CHIP_ID_REG      0x00
 #define BMI270_CHIP_ID_VALUE    0x24
-#define BMI270_GYRO_X_LSB       0x0C
-#define BMI270_GYRO_X_MSB       0x0D
-#define BMI270_GYRO_Y_LSB       0x0E
-#define BMI270_GYRO_Y_MSB       0x0F
-#define BMI270_GYRO_Z_LSB       0x10
-#define BMI270_GYRO_Z_MSB       0x11
+#define BMI270_GYRO_X_LSB       0x12
+#define BMI270_GYRO_X_MSB       0x13
+#define BMI270_GYRO_Y_LSB       0x14
+#define BMI270_GYRO_Y_MSB       0x15
+#define BMI270_GYRO_Z_LSB       0x16
+#define BMI270_GYRO_Z_MSB       0x17
 
 /* Gyro sensitivity: 16.4 LSB/(deg/s) for ±2000 deg/s range */
 #define GYRO_SENSITIVITY        16.4f
@@ -109,9 +108,7 @@ bool imu_read_chip_id(uint8_t *chip_id)
     *chip_id = BMI270_CHIP_ID_VALUE;
     return true;
 #else
-    /* TODO: Real I2C read from CHIP_ID register */
-    *chip_id = BMI270_CHIP_ID_VALUE;
-    return true;
+    return i2c_reg_read_byte(i2c_dev, BMI270_ADDR, BMI270_CHIP_ID_REG, chip_id) == 0;
 #endif
 }
 
