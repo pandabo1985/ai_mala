@@ -103,6 +103,12 @@ bool mic_init(void)
     LOG_INF("PDM microphone driver init (FAKE MODE)");
     LOG_INF("Sample rate: %d Hz, Frame size: %d samples",
             MIC_SAMPLE_RATE_HZ, MIC_SAMPLES_PER_FRAME);
+    mic_state.initialized = true;
+    mic_state.running = false;
+    mic_state.write_idx = 0;
+    mic_state.read_idx = 0;
+    mic_state.frame_ready = false;
+    return true;
 #else
     LOG_INF("PDM microphone driver init");
     LOG_INF("Sample rate: %d Hz, Frame size: %d samples",
@@ -121,14 +127,6 @@ bool mic_init(void)
     LOG_INF("Microphone initialized (real DMIC)");
     return true;
 #endif
-
-    mic_state.initialized = true;
-    mic_state.running = false;
-    mic_state.write_idx = 0;
-    mic_state.read_idx = 0;
-    mic_state.frame_ready = false;
-
-    return true;
 }
 
 bool mic_start(void)
