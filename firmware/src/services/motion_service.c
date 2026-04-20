@@ -8,7 +8,7 @@
  */
 
 #include "motion_service.h"
-#include "../drivers/drv_bmi270.h"
+#include "../drivers/drv_bmi1720.h"
 #include <zephyr/kernel.h>
 #include <math.h>
 
