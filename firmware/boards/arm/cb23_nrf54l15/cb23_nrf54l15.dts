@@ -1,0 +1,177 @@
+/dts-v1/;
+#include <nordic/nrf54l15_cpuapp.dtsi>
+#include <dt-bindings/led/led.h>
+
+/ {
+    model = "CB23 nRF54L15 Board";
+    compatible = "cb23,nrf54l15";
+
+    chosen {
+        zephyr,console = &uart0;
+        zephyr,shell-uart = &uart0;
+        zephyr,sram = &sram0;
+        zephyr,flash = &flash0;
+        zephyr,code-partition = &slot0_partition;
+    };
+
+    aliases {
+        led-strip = &led_strip;
+    };
+
+    led_strip: ws2812 {
+        compatible = "worldsemi,ws2812-spi";
+        spi-max-frequency = <4000000>;
+        spi-one-frame = <0x70>;
+        spi-zero-frame = <0x40>;
+        chain-length = <3>;
+        color-mapping = <LED_COLOR_ID_RED
+                         LED_COLOR_ID_GREEN
+                         LED_COLOR_ID_BLUE>;
+        reset-delay = <280>;
+    };
+};
+
+&uart0 {
+    compatible = "nordic,nrf-uarte";
+    status = "okay";
+    current-speed = <115200>;
+    pinctrl-0 = <&uart0_default>;
+    pinctrl-1 = <&uart0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+&flash0 {
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+
+        boot_partition: partition@0 {
+            label = "mcuboot";
+            reg = <0x0 0x10000>;
+        };
+        slot0_partition: partition@10000 {
+            label = "image-0";
+            reg = <0x10000 0x40000>;
+        };
+        slot1_partition: partition@50000 {
+            label = "image-1";
+            reg = <0x50000 0x40000>;
+        };
+        storage_partition: partition@90000 {
+            label = "storage";
+            reg = <0x90000 0x8000>;
+        };
+    };
+};
+
+&i2c0 {
+    compatible = "nordic,nrf-twim";
+    status = "okay";
+    pinctrl-0 = <&i2c0_default>;
+    pinctrl-1 = <&i2c0_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-frequency = <I2C_BITRATE_FAST>;
+
+    imu: bmi1720@68 {
+        compatible = "bosch,bmi1720";
+        reg = <0x68>;
+    };
+};
+
+&i2c1 {
+    compatible = "nordic,nrf-twim";
+    status = "okay";
+    pinctrl-0 = <&i2c1_default>;
+    pinctrl-1 = <&i2c1_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-frequency = <I2C_BITRATE_FAST>;
+
+    fuel_gauge: lp6248@36 {
+        compatible = "lowpower,lp6248";
+        reg = <0x36>;
+    };
+};
+
+&pdm0 {
+    status = "okay";
+    pinctrl-0 = <&pdm0_default>;
+    pinctrl-1 = <&pdm0_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-source = "PCLK32M";
+};
+
+&spi0 {
+    compatible = "nordic,nrf-spim";
+    status = "okay";
+    pinctrl-0 = <&spi0_default>;
+    pinctrl-names = "default";
+};
+
+&pinctrl {
+    uart0_default: uart0_default {
+        group1 {
+            psels = <NRF_PSEL(UART_TX, 1, 11)>,
+                    <NRF_PSEL(UART_RX, 1, 12)>;
+        };
+    };
+
+    uart0_sleep: uart0_sleep {
+        group1 {
+            psels = <NRF_PSEL(UART_TX, 1, 11)>,
+                    <NRF_PSEL(UART_RX, 1, 12)>;
+            low-power-enable;
+        };
+    };
+
+    i2c0_default: i2c0_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 2, 5)>,
+                    <NRF_PSEL(TWIM_SCL, 2, 1)>;
+        };
+    };
+
+    i2c0_sleep: i2c0_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 2, 5)>,
+                    <NRF_PSEL(TWIM_SCL, 2, 1)>;
+            low-power-enable;
+        };
+    };
+
+    i2c1_default: i2c1_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 1, 7)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 8)>;
+        };
+    };
+
+    i2c1_sleep: i2c1_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 1, 7)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 8)>;
+            low-power-enable;
+        };
+    };
+
+    pdm0_default: pdm0_default {
+        group1 {
+            psels = <NRF_PSEL(PDM_CLK, 1, 6)>,
+                    <NRF_PSEL(PDM_DIN, 2, 10)>;
+        };
+    };
+
+    pdm0_sleep: pdm0_sleep {
+        group1 {
+            psels = <NRF_PSEL(PDM_CLK, 1, 6)>,
+                    <NRF_PSEL(PDM_DIN, 2, 10)>;
+            low-power-enable;
+        };
+    };
+
+    spi0_default: spi0_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_MOSI, 0, 4)>;
+        };
+    };
+};
