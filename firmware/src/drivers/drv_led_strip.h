@@ -1,9 +1,9 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * 23AB LED PWM Driver Header
+ * 23AB LED Strip Driver Header
  *
- * Provides RGB LED control using PWM with 12-bit resolution (0-4095).
+ * Provides RGB LED control using WS2812 LED strip (single-wire protocol).
  */
 
 #pragma once
@@ -11,9 +11,9 @@
 #include <stdint.h>
 
 /**
- * @brief Initialize LED PWM driver
+ * @brief Initialize LED strip driver
  *
- * Configures PWM channels for RGB LED control.
+ * Configures WS2812 LED strip via SPI-based timing.
  * Must be called before any other LED functions.
  */
 void led_init(void);

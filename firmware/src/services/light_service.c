@@ -5,7 +5,7 @@
  */
 
 #include "light_service.h"
-#include "../drivers/drv_led_pwm.h"
+#include "../drivers/drv_led_strip.h"
 #include "../drivers/drv_log.h"
 #include <zephyr/kernel.h>
 #include <math.h>
