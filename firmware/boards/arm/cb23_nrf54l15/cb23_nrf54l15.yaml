@@ -1,0 +1,16 @@
+identifier: cb23_nrf54l15
+name: CB23 nRF54L15 Board
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+supported:
+  - adc
+  - gpio
+  - i2c
+  - pdm
+  - pwm
+  - spi
+  - uart
+  - usb

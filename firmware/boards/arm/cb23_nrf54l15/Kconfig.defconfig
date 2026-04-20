@@ -1,0 +1,6 @@
+if BOARD_CB23_NRF54L15
+
+config BOARD
+	default "cb23_nrf54l15"
+
+endif # BOARD_CB23_NRF54L15
