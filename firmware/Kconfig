@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+
+mainmenu "CB23 Firmware Configuration"
+
+source "Kconfig.zephyr"
+
+config BMI1720_FAKE
+    bool "Use fake BMI1720 driver for testing"
+    default n
+    help
+      Enable fake mode for BMI1720 IMU driver
+
+config FUEL_GAUGE_FAKE
+    bool "Use fake fuel gauge driver for testing"
+    default n
+    help
+      Enable fake mode for LP6248 fuel gauge driver

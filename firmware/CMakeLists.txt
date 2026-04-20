@@ -9,8 +9,8 @@ target_sources(app PRIVATE
     src/main.c
     src/board/board_config.c
     src/drivers/drv_log.c
-    src/drivers/drv_led_pwm.c
-    src/drivers/drv_bmi270.c
+    src/drivers/drv_led_strip.c
+    src/drivers/drv_bmi1720.c
     src/drivers/drv_pdm_mic.c
     src/drivers/drv_fuel_gauge.c
     src/services/light_service.c
