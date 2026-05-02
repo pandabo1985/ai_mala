@@ -15,3 +15,9 @@ config FUEL_GAUGE_FAKE
     default n
     help
       Enable fake mode for LP6248 fuel gauge driver
+
+config PDM_MIC_FAKE_MODE
+    bool "Use fake PDM microphone driver for testing"
+    default y
+    help
+      Enable fake mode for PDM microphone driver when DMIC hardware is not available

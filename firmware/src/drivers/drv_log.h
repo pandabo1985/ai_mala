@@ -13,7 +13,7 @@
  *
  * Prints "[BOOT] 23AB firmware start" on initialization.
  */
-void log_init(void);
+void drv_log_init(void);
 
 /**
  * @brief Log informational message

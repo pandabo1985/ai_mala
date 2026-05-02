@@ -14,7 +14,7 @@
 int main(void)
 {
     board_init();
-    log_init();
+    drv_log_init();
 
     // Run board self-test
     bool test_passed = board_self_test_run();

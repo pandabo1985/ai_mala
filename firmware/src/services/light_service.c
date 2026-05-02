@@ -10,6 +10,31 @@
 #include <zephyr/kernel.h>
 #include <math.h>
 
+/* Simple sine approximation for minimal libc */
+static float simple_sin(float x)
+{
+    /* Normalize to [0, 2*PI] */
+    const float PI = 3.14159265f;
+    const float TWO_PI = 6.28318531f;
+
+    while (x < 0) x += TWO_PI;
+    while (x > TWO_PI) x -= TWO_PI;
+
+    /* Taylor series approximation: sin(x) ≈ x - x^3/6 + x^5/120 */
+    if (x > PI) {
+        x -= PI;
+        float x2 = x * x;
+        float x3 = x2 * x;
+        float x5 = x3 * x2;
+        return -(x - x3/6.0f + x5/120.0f);
+    } else {
+        float x2 = x * x;
+        float x3 = x2 * x;
+        float x5 = x3 * x2;
+        return x - x3/6.0f + x5/120.0f;
+    }
+}
+
 /* Breathing effect parameters */
 #define BREATH_PERIOD_MS 3000U
 #define BREATH_COLOR_R 100
@@ -44,7 +69,7 @@ static uint8_t calculate_breath_brightness(void)
 {
     uint32_t time_ms = tick_counter * TICK_INTERVAL_MS;
     float phase = (2.0f * 3.14159265f * time_ms) / BREATH_PERIOD_MS;
-    float sine_val = sinf(phase);
+    float sine_val = simple_sin(phase);
 
     /* Map sine wave [-1, 1] to brightness [30, 255] */
     /* Minimum brightness of 30 to keep LED visible */

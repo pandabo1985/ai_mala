@@ -5,6 +5,7 @@
  */
 
 #include "rms_service.h"
+#include <stddef.h>
 #include <math.h>
 
 /* Lowpass filter coefficient (alpha = 0.3 for smoothing) */

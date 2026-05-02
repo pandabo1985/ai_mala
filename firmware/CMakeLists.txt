@@ -24,3 +24,8 @@ target_sources(app PRIVATE
     src/app/app_state_machine.c
     src/app/board_self_test.c
 )
+
+# Add include directories
+target_include_directories(app PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)

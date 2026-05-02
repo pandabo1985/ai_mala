@@ -11,7 +11,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #ifndef CONFIG_PDM_MIC_FAKE_MODE
-#include <zephyr/drivers/audio/dmic.h>
+#include <zephyr/audio/dmic.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 

@@ -5,6 +5,7 @@
  */
 
 #include "app_state_machine.h"
+#include <stddef.h>
 #include "../drivers/drv_log.h"
 #include "../services/light_service.h"
 #include "../services/audio_service.h"

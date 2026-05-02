@@ -14,7 +14,7 @@
 
 LOG_MODULE_REGISTER(drv_log, LOG_LEVEL_INF);
 
-void log_init(void)
+void drv_log_init(void)
 {
     /* Zephyr logging is initialized by the kernel */
     /* Print startup banner */

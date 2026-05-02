@@ -12,6 +12,12 @@
 #include <zephyr/kernel.h>
 #include <math.h>
 
+/* Simple absolute value for float */
+static inline float simple_fabs(float x)
+{
+    return (x < 0.0f) ? -x : x;
+}
+
 /* Update rate: 10ms = 0.01s */
 #define MOTION_UPDATE_DT_SEC    0.01f
 
@@ -67,7 +73,7 @@ void motion_service_update(void)
     motion_state.angle_deg += delta_angle;
 
     /* Detect reverse rotation (sign change) */
-    if (fabsf(gz) > GYRO_THRESHOLD) {
+    if (simple_fabs(gz) > GYRO_THRESHOLD) {
         bool current_direction_positive = (gz > 0.0f);
 
         if (motion_state.direction_initialized) {
