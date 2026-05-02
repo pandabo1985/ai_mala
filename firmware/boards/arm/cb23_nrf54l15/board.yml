@@ -1,0 +1,8 @@
+board:
+  name: cb23_nrf54l15
+  vendor: lowpower
+  socs:
+  - name: nrf54l15
+    variants:
+    - name: cpuapp
+      cpucluster: cpuapp

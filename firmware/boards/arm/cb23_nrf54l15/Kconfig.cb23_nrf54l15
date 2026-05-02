@@ -1,0 +1,7 @@
+# CB23 nRF54L15 board configuration
+
+# Copyright (c) 2024 LowPower Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+config BOARD_CB23_NRF54L15
+	select SOC_NRF54L15_CPUAPP if BOARD_CB23_NRF54L15_NRF54L15_CPUAPP

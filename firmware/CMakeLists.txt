@@ -2,6 +2,9 @@
 
 cmake_minimum_required(VERSION 3.20.0)
 
+# Disable Kconfig warnings as errors
+set(KCONFIG_WARN_UNDEF n)
+
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(23ab_firmware)
 

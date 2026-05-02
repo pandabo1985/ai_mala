@@ -7,10 +7,10 @@
     compatible = "cb23,nrf54l15";
 
     chosen {
-        zephyr,console = &uart0;
-        zephyr,shell-uart = &uart0;
-        zephyr,sram = &sram0;
-        zephyr,flash = &flash0;
+        zephyr,console = &uart00;
+        zephyr,shell-uart = &uart00;
+        zephyr,sram = &cpuapp_sram;
+        zephyr,flash = &cpuapp_rram;
         zephyr,code-partition = &slot0_partition;
     };
 
@@ -31,16 +31,15 @@
     };
 };
 
-&uart0 {
-    compatible = "nordic,nrf-uarte";
+&uart00 {
     status = "okay";
     current-speed = <115200>;
-    pinctrl-0 = <&uart0_default>;
-    pinctrl-1 = <&uart0_sleep>;
+    pinctrl-0 = <&uart00_default>;
+    pinctrl-1 = <&uart00_sleep>;
     pinctrl-names = "default", "sleep";
 };
 
-&flash0 {
+&cpuapp_rram {
     partitions {
         compatible = "fixed-partitions";
         #address-cells = <1>;
@@ -65,11 +64,11 @@
     };
 };
 
-&i2c0 {
+&i2c20 {
     compatible = "nordic,nrf-twim";
     status = "okay";
-    pinctrl-0 = <&i2c0_default>;
-    pinctrl-1 = <&i2c0_sleep>;
+    pinctrl-0 = <&i2c20_default>;
+    pinctrl-1 = <&i2c20_sleep>;
     pinctrl-names = "default", "sleep";
     clock-frequency = <I2C_BITRATE_FAST>;
 
@@ -79,11 +78,11 @@
     };
 };
 
-&i2c1 {
+&i2c21 {
     compatible = "nordic,nrf-twim";
     status = "okay";
-    pinctrl-0 = <&i2c1_default>;
-    pinctrl-1 = <&i2c1_sleep>;
+    pinctrl-0 = <&i2c21_default>;
+    pinctrl-1 = <&i2c21_sleep>;
     pinctrl-names = "default", "sleep";
     clock-frequency = <I2C_BITRATE_FAST>;
 
@@ -93,30 +92,30 @@
     };
 };
 
-&pdm0 {
+&pdm20 {
     status = "okay";
-    pinctrl-0 = <&pdm0_default>;
-    pinctrl-1 = <&pdm0_sleep>;
+    pinctrl-0 = <&pdm20_default>;
+    pinctrl-1 = <&pdm20_sleep>;
     pinctrl-names = "default", "sleep";
     clock-source = "PCLK32M";
 };
 
-&spi0 {
+&spi00 {
     compatible = "nordic,nrf-spim";
     status = "okay";
-    pinctrl-0 = <&spi0_default>;
+    pinctrl-0 = <&spi00_default>;
     pinctrl-names = "default";
 };
 
 &pinctrl {
-    uart0_default: uart0_default {
+    uart00_default: uart00_default {
         group1 {
             psels = <NRF_PSEL(UART_TX, 1, 11)>,
                     <NRF_PSEL(UART_RX, 1, 12)>;
         };
     };
 
-    uart0_sleep: uart0_sleep {
+    uart00_sleep: uart00_sleep {
         group1 {
             psels = <NRF_PSEL(UART_TX, 1, 11)>,
                     <NRF_PSEL(UART_RX, 1, 12)>;
@@ -124,14 +123,14 @@
         };
     };
 
-    i2c0_default: i2c0_default {
+    i2c20_default: i2c20_default {
         group1 {
             psels = <NRF_PSEL(TWIM_SDA, 2, 5)>,
                     <NRF_PSEL(TWIM_SCL, 2, 1)>;
         };
     };
 
-    i2c0_sleep: i2c0_sleep {
+    i2c20_sleep: i2c20_sleep {
         group1 {
             psels = <NRF_PSEL(TWIM_SDA, 2, 5)>,
                     <NRF_PSEL(TWIM_SCL, 2, 1)>;
@@ -139,14 +138,14 @@
         };
     };
 
-    i2c1_default: i2c1_default {
+    i2c21_default: i2c21_default {
         group1 {
             psels = <NRF_PSEL(TWIM_SDA, 1, 7)>,
                     <NRF_PSEL(TWIM_SCL, 1, 8)>;
         };
     };
 
-    i2c1_sleep: i2c1_sleep {
+    i2c21_sleep: i2c21_sleep {
         group1 {
             psels = <NRF_PSEL(TWIM_SDA, 1, 7)>,
                     <NRF_PSEL(TWIM_SCL, 1, 8)>;
@@ -154,14 +153,14 @@
         };
     };
 
-    pdm0_default: pdm0_default {
+    pdm20_default: pdm20_default {
         group1 {
             psels = <NRF_PSEL(PDM_CLK, 1, 6)>,
                     <NRF_PSEL(PDM_DIN, 2, 10)>;
         };
     };
 
-    pdm0_sleep: pdm0_sleep {
+    pdm20_sleep: pdm20_sleep {
         group1 {
             psels = <NRF_PSEL(PDM_CLK, 1, 6)>,
                     <NRF_PSEL(PDM_DIN, 2, 10)>;
@@ -169,7 +168,7 @@
         };
     };
 
-    spi0_default: spi0_default {
+    spi00_default: spi00_default {
         group1 {
             psels = <NRF_PSEL(SPIM_MOSI, 0, 4)>;
         };
