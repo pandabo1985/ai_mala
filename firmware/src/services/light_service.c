@@ -77,9 +77,7 @@ static uint8_t calculate_breath_brightness(void)
     return fast_sin_u8(phase_256);
 }
 
-    /* Map sine wave [-1, 1] to brightness [30, 255] */
-    /* Minimum brightness of 30 to keep LED visible */
-    uint8_t brightness = (uint8_t)(30 + (sine_val + 1.0f) * 112.5f);
+/**
 
     return brightness;
 }
