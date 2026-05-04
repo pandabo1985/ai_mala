@@ -1,0 +1,46 @@
+# metric_direction: higher_is_better
+round	file	line	severity	category	description	suggestion	evidence
+1	src/app/app_state_machine.c	29	Critical	Concurrency	全局状态变量无互斥保护，多线程访问可能导致竞态条件	添加互斥锁保护 g_app_ctx
+1	src/app/app_state_machine.c	95-144	Important	Architecture	状态转换函数职责过重，包含业务逻辑和副作用	将副作用提取到独立的 on_enter_state() 函数
+1	src/app/app_state_machine.c	136	Important	Logic	字节数计算假设固定采样率，但未验证实际采样率	从 audio_service 获取实际采样率和位深
+1	src/app/app_state_machine.c	152	Important	Logic	IDLE 状态下 double_tap 永远为 false（非测试模式）	实现真实的 motion_get_double_tap() 调用
+1	src/app/app_state_machine.c	168	Important	Logic	CONFIRM_WINDOW 状态下 delta_angle 永远为 0（非测试模式）	实现真实的 motion_service_update() 调用
+1	src/services/rms_service.c	21	Important	Concurrency	静态变量 rms_filtered 无保护，多线程调用会导致数据竞争	添加互斥锁或确保单线程调用
+1	src/services/rms_service.c	35	Important	Performance	使用 sqrtf() 但未检查是否链接数学库	验证链接器配置，或使用快速平方根算法
+1	src/services/rms_service.c	48	Minor	Logic	RMS 缩放因子 0.08 是魔法数字，缺少推导说明	添加注释说明缩放因子的来源
+1	src/services/light_service.c	14-36	Important	Accuracy	simple_sin() 使用 Taylor 级数仅到 x^5，精度未验证	添加单元测试验证精度，或使用查找表
+1	src/services/light_service.c	20-21	Minor	Performance	每次调用都重新定义常量 PI 和 TWO_PI	移到文件级常量或使用 #define
+1	src/services/light_service.c	56-61	Important	Concurrency	静态变量无保护，多线程访问不安全	添加互斥锁或确保单线程调用
+1	src/services/light_service.c	76	Minor	Magic Number	亮度映射公式中的 30 和 112.5 缺少说明	添加注释说明亮度范围的设计意图
+1	src/services/audio_service.c	24-32	Important	Concurrency	audio_state 结构体无保护，work handler 和主线程可能竞争	添加互斥锁保护状态访问
+1	src/services/audio_service.c	66	Important	Logic	注释说明不自动停止以避免竞态，但未说明如何保证 10 秒超时	状态机应检查 duration_ms 并主动停止
+1	src/services/audio_service.c	182	Important	Concurrency	new_frame_available 标志位无原子操作保护	使用原子操作或互斥锁
+1	src/services/motion_service.c	28-42	Important	Concurrency	motion_state 结构体无保护，update 和 get 函数可能竞争	添加互斥锁保护状态访问
+1	src/services/motion_service.c	72	Important	Accuracy	角度积分未考虑陀螺仪漂移，长时间运行会累积误差	添加零点校准或定期重置
+1	src/services/motion_service.c	76	Minor	Magic Number	GYRO_THRESHOLD 5.0 缺少单位和推导说明	添加注释说明阈值的物理意义
+2	src/drivers/drv_bmi1720.c	32-33	Important	Concurrency	静态变量 i2c_dev 和 initialized 无保护	添加互斥锁或确保单线程初始化
+2	src/drivers/drv_bmi1720.c	77	Critical	Error Handling	设备树节点不存在时 DEVICE_DT_GET 会编译失败	添加 DT_NODE_EXISTS 检查
+2	src/drivers/drv_bmi1720.c	146-148	Important	Endianness	字节序转换假设小端序，未考虑大端序平台	使用 sys_get_le16() 或 sys_get_be16()
+2	src/drivers/drv_bmi1720.c	166-168	Important	Logic	双击标志读取后立即清除，可能丢失事件	考虑使用边沿触发或事件队列
+2	src/services/export_service.c	25-36	Important	Concurrency	export_state 结构体无保护，多线程访问不安全	添加互斥锁保护状态访问
+2	src/services/export_service.c	65-68	Important	Logic	RMS 缓冲区满后静默丢弃数据，无告警	添加日志警告或错误处理
+2	src/services/export_service.c	79	Important	Security	strncpy 不保证 null 终止（虽然这里手动添加了）	使用 strlcpy 或 snprintf
+2	src/services/export_service.c	127	Minor	Logic	RMS 值转换为 uint8_t 会丢失精度	考虑使用浮点数或更高精度格式
+2	src/drivers/drv_pdm_mic.c	33-40	Important	Concurrency	mic_state 结构体无保护，定时器和主线程可能竞争	添加互斥锁保护状态访问
+2	src/drivers/drv_pdm_mic.c	49-52	Important	Logic	帧溢出时丢弃新帧，但未通知上层	添加溢出计数器和日志
+2	src/drivers/drv_pdm_mic.c	62-63	Important	Concurrency	frame_ready 标志位无原子操作保护	使用原子操作或互斥锁
+2	src/drivers/drv_pdm_mic.c	86	Important	Memory	MIN 宏可能未定义，导致编译错误	使用 Zephyr 的 MIN() 或自定义
+2	src/drivers/drv_pdm_mic.c	151-161	Important	Configuration	DMIC 配置硬编码，无法适配不同硬件	从设备树读取配置参数
+2	src/drivers/drv_pdm_mic.c	222-223	Important	Concurrency	read_idx 和 frame_ready 更新非原子	使用互斥锁保护或原子操作
+3	src/drivers/drv_fuel_gauge.c	21-22	Important	Concurrency	静态变量无保护，多线程访问不安全	添加互斥锁或确保单线程初始化
+3	src/drivers/drv_fuel_gauge.c	36	Critical	Error Handling	设备树节点不存在时 DEVICE_DT_GET 会编译失败	添加 DT_NODE_EXISTS 检查
+3	src/drivers/drv_fuel_gauge.c	43	Important	Type Safety	强制类型转换 (uint8_t*)&version 违反严格别名规则	使用 uint8_t buf[2] 然后组装
+3	src/drivers/drv_fuel_gauge.c	47-50	Important	Endianness	config 值假设小端序，未考虑大端序	使用 sys_cpu_to_le16()
+3	src/drivers/drv_fuel_gauge.c	88	Important	Accuracy	电压计算公式精度损失（整数除法）	使用 (vcell * 78125ULL) / 1000000ULL
+3	src/drivers/drv_fuel_gauge.c	92-95	Minor	Incomplete	fuel_gauge_is_charging() 永远返回 false	实现真实的充电检测逻辑
+3	src/board/board_config.c	24-34	Minor	Documentation	引脚配置缺少物理验证标记	添加注释说明哪些引脚已验证
+3	src/board/board_config.c	33	Minor	Configuration	use_rtt_log 硬编码为 true	考虑从 Kconfig 读取
+3	src/board/board_config.c	36-42	Minor	Incomplete	board_init() 函数为空，缺少初始化逻辑	添加必要的板级初始化代码
+3	src/app/board_self_test.c	12-42	Important	Testing	测试覆盖不足，缺少 IMU 和 LED 测试	恢复 IMU 和 LED 测试
+3	src/app/board_self_test.c	31	Minor	Logic	电量计失败标记为 non-fatal 但未说明原因	添加详细注释说明为何非致命
+3	src/app/board_self_test.c	38	Minor	Logging	测试失败时只有警告，应该是错误级别	使用 log_error() 而不是 log_warn()
