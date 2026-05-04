@@ -9,6 +9,7 @@
 #include "export_service.h"
 #include "../drivers/drv_log.h"
 #include <string.h>
+#include <zephyr/sys/crc.h>
 
 /* Configuration */
 #define EXPORT_RMS_BUFFER_SIZE      100     /* Store up to 100 RMS samples */
@@ -107,6 +108,23 @@ void export_flush(void)
     }
 
     log_info("[EXPORT] === Export Start ===");
+
+    /* Calculate CRC32 for data integrity */
+    uint32_t crc = 0;
+
+    /* CRC events data */
+    if (export_state.event_count > 0) {
+        crc = crc32_ieee_update(crc, (uint8_t*)export_state.events,
+                                export_state.event_count * sizeof(export_event_t));
+    }
+
+    /* CRC RMS data */
+    if (export_state.rms_count > 0) {
+        crc = crc32_ieee_update(crc, (uint8_t*)export_state.rms_buffer,
+                                export_state.rms_count * sizeof(float));
+    }
+
+    log_info("[EXPORT] Data CRC32: 0x%08X", crc);
 
     /* Export events */
     log_info("[EXPORT] Events recorded: %u", export_state.event_count);
