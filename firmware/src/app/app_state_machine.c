@@ -31,6 +31,8 @@ static app_ctx_t g_app_ctx;
 /* Timing constants (in 10ms ticks) */
 #define CONFIRM_WINDOW_TIMEOUT_TICKS    (300)   /* 3 seconds */
 #define RECORDING_TIMEOUT_TICKS         (1000)  /* 10 seconds */
+#define FINISHING_TIMEOUT_TICKS         (300)   /* 3 seconds */
+#define EXPORT_TIMEOUT_TICKS            (500)   /* 5 seconds */
 
 /* Rotation threshold for confirmation */
 #define CONFIRM_ROTATION_THRESHOLD_DEG  (45.0f)
@@ -248,6 +250,15 @@ static void handle_recording_state(void)
 
 static void handle_finishing_state(void)
 {
+    uint32_t elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+
+    /* Timeout protection */
+    if (elapsed_ticks >= FINISHING_TIMEOUT_TICKS) {
+        log_warn("[APP] Finishing timeout, forcing to EXPORT");
+        state_transition(APP_EXPORT);
+        return;
+    }
+
     /* Wait for fade to complete */
     if (light_finish_done()) {
         state_transition(APP_EXPORT);
@@ -256,6 +267,15 @@ static void handle_finishing_state(void)
 
 static void handle_export_state(void)
 {
+    uint32_t elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+
+    /* Timeout protection */
+    if (elapsed_ticks >= EXPORT_TIMEOUT_TICKS) {
+        log_error("[APP] Export timeout, forcing to IDLE");
+        state_transition(APP_IDLE);
+        return;
+    }
+
     /* Flush export data on first entry */
     if (!export_done()) {
         export_flush();
