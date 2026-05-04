@@ -6,6 +6,7 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/watchdog.h>
+#include <zephyr/sys/reboot.h>
 #include "board/board_config.h"
 #include "drivers/drv_log.h"
 #include "app/board_self_test.h"

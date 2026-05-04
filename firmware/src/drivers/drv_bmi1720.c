@@ -12,6 +12,9 @@
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/sys/byteorder.h>
+#include <zephyr/logging/log.h>
+
+LOG_MODULE_REGISTER(drv_bmi1720, LOG_LEVEL_INF);
 
 /* BMI1720 register definitions */
 #define BMI1720_REG_CHIP_ID       0x00
