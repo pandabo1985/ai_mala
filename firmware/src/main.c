@@ -92,15 +92,33 @@ int main(void)
     }
 
     /* Main loop */
+    uint32_t last_tick_time = k_uptime_get_32();
+    const uint32_t tick_interval_ms = 10;
+
     while (1) {
         /* Feed watchdog */
         if (wdt != NULL && wdt_channel_id >= 0) {
             wdt_feed(wdt, wdt_channel_id);
         }
 
-        app_tick_10ms();
-        light_service_tick();
-        k_msleep(10);
+        /* Calculate actual elapsed time */
+        uint32_t current_time = k_uptime_get_32();
+        uint32_t elapsed = current_time - last_tick_time;
+
+        /* Only tick if enough time has passed */
+        if (elapsed >= tick_interval_ms) {
+            app_tick_10ms();
+            light_service_tick();
+            last_tick_time = current_time;
+        }
+
+        /* Sleep for remaining time to maintain precision */
+        uint32_t sleep_time = tick_interval_ms - (k_uptime_get_32() - last_tick_time);
+        if (sleep_time > 0 && sleep_time < tick_interval_ms) {
+            k_msleep(sleep_time);
+        } else {
+            k_yield();  /* Yield if no sleep needed */
+        }
     }
 
     return 0;
