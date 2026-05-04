@@ -93,7 +93,9 @@ int main(void)
 
     /* Main loop */
     uint32_t last_tick_time = k_uptime_get_32();
+    uint32_t last_battery_check = 0;
     const uint32_t tick_interval_ms = 10;
+    const uint32_t battery_check_interval_ms = 60000;  /* Check every 60s */
 
     while (1) {
         /* Feed watchdog */
@@ -101,8 +103,15 @@ int main(void)
             wdt_feed(wdt, wdt_channel_id);
         }
 
-        /* Calculate actual elapsed time */
+        /* Periodic battery check */
         uint32_t current_time = k_uptime_get_32();
+        if (current_time - last_battery_check >= battery_check_interval_ms) {
+            /* TODO: Add fuel gauge driver and check battery level */
+            /* If battery < 5%, enter safe mode or shutdown */
+            last_battery_check = current_time;
+        }
+
+        /* Calculate actual elapsed time */
         uint32_t elapsed = current_time - last_tick_time;
 
         /* Only tick if enough time has passed */
