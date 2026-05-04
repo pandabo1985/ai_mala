@@ -27,6 +27,9 @@ static inline float simple_fabs(float x)
 /* Maximum valid gyro value (deg/s) for ±2000°/s range */
 #define GYRO_MAX_VALUE          2000.0f
 
+/* Calibration parameters */
+#define CALIBRATION_SAMPLES     100  /* Number of samples for bias calibration */
+
 /* Motion tracking state */
 static struct {
     bool initialized;
@@ -35,6 +38,8 @@ static struct {
     bool has_reverse_rotation;    /* Reverse rotation detected flag */
     bool last_direction_positive; /* Last rotation direction */
     bool direction_initialized;   /* Has direction been set */
+    float gyro_z_bias;            /* Gyro Z-axis bias for drift compensation */
+    uint16_t calibration_samples; /* Number of calibration samples collected */
 } motion_state = {
     .initialized = false,
     .angle_deg = 0.0f,
@@ -42,6 +47,8 @@ static struct {
     .has_reverse_rotation = false,
     .last_direction_positive = true,
     .direction_initialized = false,
+    .gyro_z_bias = 0.0f,
+    .calibration_samples = 0,
 };
 
 bool motion_service_init(void)
@@ -76,6 +83,20 @@ void motion_service_update(void)
         /* Invalid data, possibly hardware fault */
         return;
     }
+
+    /* Calibration phase: collect samples to estimate bias */
+    if (motion_state.calibration_samples < CALIBRATION_SAMPLES) {
+        motion_state.gyro_z_bias += gz;
+        motion_state.calibration_samples++;
+        if (motion_state.calibration_samples == CALIBRATION_SAMPLES) {
+            /* Calculate average bias */
+            motion_state.gyro_z_bias /= CALIBRATION_SAMPLES;
+        }
+        return;
+    }
+
+    /* Apply bias compensation */
+    gz -= motion_state.gyro_z_bias;
 
     /* Integrate gyro Z-axis to get rotation angle */
     float delta_angle = gz * MOTION_UPDATE_DT_SEC;
@@ -125,4 +146,5 @@ void motion_reset_angle(void)
     motion_state.angle_deg = 0.0f;
     motion_state.has_reverse_rotation = false;
     motion_state.direction_initialized = false;
+    /* Keep bias calibration, don't reset it */
 }
