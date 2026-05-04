@@ -11,6 +11,7 @@
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/sys/byteorder.h>
 
 /* BMI1720 register definitions */
 #define BMI1720_REG_CHIP_ID       0x00
@@ -73,9 +74,17 @@ bool imu_init(void)
     fake_imu_reset();
     return true;
 #else
+    /* Check if device tree node exists */
+    #if !DT_NODE_EXISTS(DT_NODELABEL(imu))
+        LOG_ERR("IMU device tree node 'imu' not found");
+        LOG_ERR("Please add it to your board DTS or enable CONFIG_BMI1720_FAKE");
+        return false;
+    #endif
+
     /* Get I2C device from devicetree */
     i2c_dev = DEVICE_DT_GET(DT_BUS(DT_NODELABEL(imu)));
     if (!device_is_ready(i2c_dev)) {
+        LOG_ERR("I2C device not ready");
         return false;
     }
 
@@ -83,25 +92,31 @@ bool imu_init(void)
     uint8_t chip_id = 0;
     if (i2c_reg_read_byte(i2c_dev, BMI1720_I2C_ADDR,
                           BMI1720_REG_CHIP_ID, &chip_id) != 0) {
+        LOG_ERR("Failed to read chip ID");
         return false;
     }
     if (chip_id != BMI1720_CHIP_ID_VALUE) {
+        LOG_ERR("Invalid chip ID: 0x%02X (expected 0x%02X)",
+                chip_id, BMI1720_CHIP_ID_VALUE);
         return false;
     }
 
-    /* Configure gyroscope: ODR 100Hz, ±2000°/s */
+    /* Configure gyroscope: ODR 50Hz, ±2000°/s (optimized for power) */
     if (i2c_reg_write_byte(i2c_dev, BMI1720_I2C_ADDR,
-                           BMI1720_REG_GYR_CONF, 0xA9) != 0) {
+                           BMI1720_REG_GYR_CONF, 0xA8) != 0) {
+        LOG_ERR("Failed to configure gyroscope");
         return false;
     }
 
     /* Enable INT1: push-pull output, active high */
     if (i2c_reg_write_byte(i2c_dev, BMI1720_I2C_ADDR,
                            BMI1720_REG_INT1_IO_CTRL, 0x0A) != 0) {
+        LOG_ERR("Failed to configure INT1");
         return false;
     }
 
     initialized = true;
+    LOG_INF("IMU initialized successfully");
     return true;
 #endif
 }
@@ -136,16 +151,16 @@ bool imu_read_gyro(float *gx, float *gy, float *gz)
     return true;
 #else
     /* Read 6 bytes of gyro data (X, Y, Z as 16-bit values) */
-    uint8_t buf[6];
+    uint8_t buf[6] = {0};
     if (i2c_burst_read(i2c_dev, BMI1720_I2C_ADDR,
                        BMI1720_REG_GYR_DATA_X, buf, 6) != 0) {
         return false;
     }
 
-    /* Convert raw data to deg/s */
-    int16_t raw_x = (int16_t)((buf[1] << 8) | buf[0]);
-    int16_t raw_y = (int16_t)((buf[3] << 8) | buf[2]);
-    int16_t raw_z = (int16_t)((buf[5] << 8) | buf[4]);
+    /* Convert raw data to deg/s using little-endian conversion */
+    int16_t raw_x = sys_get_le16(&buf[0]);
+    int16_t raw_y = sys_get_le16(&buf[2]);
+    int16_t raw_z = sys_get_le16(&buf[4]);
 
     *gx = (float)raw_x / GYRO_SENSITIVITY;
     *gy = (float)raw_y / GYRO_SENSITIVITY;

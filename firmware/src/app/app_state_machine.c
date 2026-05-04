@@ -42,8 +42,10 @@ static void handle_confirm_window_state(void);
 static void handle_recording_state(void);
 static void handle_finishing_state(void);
 static void handle_export_state(void);
+static bool detect_anomaly(void);
+static void force_recovery(void);
 
-void app_init(void)
+bool app_init(void)
 {
     g_app_ctx.state = APP_IDLE;
     g_app_ctx.state_enter_tick = 0;
@@ -51,15 +53,35 @@ void app_init(void)
     g_app_ctx.tick_counter = 0;
 
     /* Initialize services */
-    audio_service_init();
+    if (!audio_service_init()) {
+        log_error("[APP] Audio service init failed");
+        return false;
+    }
+
     export_service_init();
 
+#ifndef CONFIG_ZTEST
+    /* Initialize motion service */
+    if (!motion_service_init()) {
+        log_error("[APP] Motion service init failed");
+        return false;
+    }
+#endif
+
     log_info("[APP] State machine init ok");
+    return true;
 }
 
 void app_tick_10ms(void)
 {
     g_app_ctx.tick_counter++;
+
+    /* Anomaly detection and recovery */
+    if (detect_anomaly()) {
+        log_error("[APP] Anomaly detected, forcing recovery");
+        force_recovery();
+        return;
+    }
 
     /* Update export service tick counter for timestamps */
     export_tick(g_app_ctx.tick_counter);
@@ -148,8 +170,9 @@ static void handle_idle_state(void)
 #ifdef CONFIG_ZTEST
     bool double_tap = fake_motion_get_double_tap();
 #else
-    /* Real motion service will be used here in Task 6 */
-    bool double_tap = false;
+    /* Real motion service: update and check for double tap */
+    motion_service_update();
+    bool double_tap = motion_get_double_tap();
 #endif
 
     if (double_tap) {
@@ -163,12 +186,22 @@ static void handle_confirm_window_state(void)
 
 #ifdef CONFIG_ZTEST
     float delta_angle = fake_motion_get_delta_angle();
-#else
-    /* Real motion service will be used here in Task 6 */
-    float delta_angle = 0.0f;
-#endif
-
     g_app_ctx.integrated_angle_deg += delta_angle;
+#else
+    /* Real motion service: get total angle directly (not delta) */
+    motion_service_update();
+    float total_angle = motion_get_delta_angle_deg();
+
+    /* Use total angle directly, not accumulate */
+    g_app_ctx.integrated_angle_deg = total_angle;
+
+    /* Check for reverse rotation */
+    if (motion_has_reverse_rotation()) {
+        /* Reverse rotation detected, cancel confirmation */
+        state_transition(APP_IDLE);
+        return;
+    }
+#endif
 
     /* Check for rotation confirmation */
     if (g_app_ctx.integrated_angle_deg >= CONFIRM_ROTATION_THRESHOLD_DEG) {
@@ -232,4 +265,64 @@ static void handle_export_state(void)
     if (export_done()) {
         state_transition(APP_IDLE);
     }
+}
+
+/* Anomaly detection */
+static bool detect_anomaly(void)
+{
+    /* Check state invariants */
+    switch (g_app_ctx.state) {
+    case APP_RECORDING:
+        /* Invariant: audio must be recording in RECORDING state */
+        if (!audio_is_recording()) {
+            log_error("[APP] Invariant violation: not recording in RECORDING state");
+            return true;
+        }
+        break;
+    case APP_IDLE:
+        /* Invariant: audio must not be recording in IDLE state */
+        if (audio_is_recording()) {
+            log_error("[APP] Invariant violation: recording in IDLE state");
+            return true;
+        }
+        break;
+    default:
+        break;
+    }
+
+    /* Check if state has been stuck for too long */
+    uint32_t elapsed = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    if (elapsed > 6000) {  /* 60 seconds */
+        log_error("[APP] State stuck for too long: %u ticks", elapsed);
+        return true;
+    }
+
+    return false;
+}
+
+/* Force recovery to safe state */
+static void force_recovery(void)
+{
+    log_warn("[APP] Forcing recovery to IDLE state");
+
+    /* Stop all services */
+    if (audio_is_recording()) {
+        audio_stop_recording();
+    }
+
+    /* Reset services */
+    rms_service_reset();
+#ifndef CONFIG_ZTEST
+    motion_reset_angle();
+#endif
+
+    /* Force to IDLE state */
+    g_app_ctx.state = APP_IDLE;
+    g_app_ctx.state_enter_tick = g_app_ctx.tick_counter;
+    g_app_ctx.integrated_angle_deg = 0.0f;
+
+    /* Set light to off */
+    light_set_mode(LIGHT_OFF);
+
+    log_info("[APP] Recovery complete");
 }

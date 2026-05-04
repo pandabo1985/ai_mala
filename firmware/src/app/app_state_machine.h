@@ -7,6 +7,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdbool.h>
 
 /**
  * @brief Application state enumeration
@@ -21,8 +22,10 @@ typedef enum {
 
 /**
  * @brief Initialize application state machine
+ *
+ * @return true if initialization successful, false otherwise
  */
-void app_init(void);
+bool app_init(void);
 
 /**
  * @brief 10ms tick function for app state machine

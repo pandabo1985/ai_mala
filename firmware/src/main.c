@@ -5,26 +5,98 @@
  */
 
 #include <zephyr/kernel.h>
+#include <zephyr/drivers/watchdog.h>
 #include "board/board_config.h"
 #include "drivers/drv_log.h"
 #include "app/board_self_test.h"
 #include "app/app_state_machine.h"
 #include "services/light_service.h"
 
+/* Watchdog device */
+static const struct device *wdt = NULL;
+static int wdt_channel_id = -1;
+
+/* Safe mode: blink red LED */
+static void enter_safe_mode(void)
+{
+    log_error("[BOOT] Entering safe mode");
+
+    /* Blink red LED to indicate error */
+    while (1) {
+        /* TODO: Set LED to red when LED driver is available */
+        k_msleep(500);
+    }
+}
+
+/* Initialize watchdog */
+static bool init_watchdog(void)
+{
+#if DT_NODE_EXISTS(DT_NODELABEL(wdt0))
+    wdt = DEVICE_DT_GET(DT_NODELABEL(wdt0));
+    if (!device_is_ready(wdt)) {
+        log_error("[WDT] Watchdog device not ready");
+        return false;
+    }
+
+    struct wdt_timeout_cfg wdt_config = {
+        .flags = WDT_FLAG_RESET_SOC,
+        .window.min = 0,
+        .window.max = 5000,  /* 5 second timeout */
+        .callback = NULL,
+    };
+
+    wdt_channel_id = wdt_install_timeout(wdt, &wdt_config);
+    if (wdt_channel_id < 0) {
+        log_error("[WDT] Failed to install watchdog timeout");
+        return false;
+    }
+
+    if (wdt_setup(wdt, WDT_OPT_PAUSE_HALTED_BY_DBG) < 0) {
+        log_error("[WDT] Failed to setup watchdog");
+        return false;
+    }
+
+    log_info("[WDT] Watchdog initialized (5s timeout)");
+    return true;
+#else
+    log_warn("[WDT] Watchdog not available in device tree");
+    return true;  /* Not an error if watchdog is not available */
+#endif
+}
+
 int main(void)
 {
     board_init();
     drv_log_init();
 
-    // Run board self-test
-    bool test_passed = board_self_test_run();
-    if (!test_passed) {
-        log_warn("[BOOT] Self-test failed, continuing for debug...");
+    /* Initialize watchdog */
+    if (!init_watchdog()) {
+        log_error("[BOOT] Watchdog init failed");
+        /* Continue without watchdog */
     }
 
-    app_init();
+    /* Run board self-test */
+    bool test_passed = board_self_test_run();
+    if (!test_passed) {
+        log_error("[BOOT] Self-test failed, entering safe mode");
+        enter_safe_mode();
+        return 1;
+    }
 
+    /* Initialize application */
+    if (!app_init()) {
+        log_error("[BOOT] App init failed, rebooting...");
+        k_msleep(1000);
+        sys_reboot(SYS_REBOOT_COLD);
+    }
+
+    /* Main loop */
     while (1) {
+        /* Feed watchdog */
+        if (wdt != NULL && wdt_channel_id >= 0) {
+            wdt_feed(wdt, wdt_channel_id);
+        }
+
         app_tick_10ms();
         light_service_tick();
         k_msleep(10);

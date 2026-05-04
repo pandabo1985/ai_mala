@@ -31,6 +31,9 @@ static struct {
     uint16_t current_samples;
 } audio_state = {0};
 
+/* Mutex for protecting audio_state */
+static K_MUTEX_DEFINE(audio_mutex);
+
 /* Work queue for processing audio frames */
 static void audio_work_handler(struct k_work *work);
 K_WORK_DEFINE(audio_work, audio_work_handler);
@@ -43,9 +46,14 @@ static void audio_work_handler(struct k_work *work)
 {
     ARG_UNUSED(work);
 
+    k_mutex_lock(&audio_mutex, K_FOREVER);
+
     if (!audio_state.recording) {
+        k_mutex_unlock(&audio_mutex);
         return;
     }
+
+    k_mutex_unlock(&audio_mutex);
 
     /* Check if microphone has a new frame */
     if (mic_has_frame()) {
@@ -53,6 +61,8 @@ static void audio_work_handler(struct k_work *work)
         uint16_t samples = 0;
 
         if (mic_get_frame(&pcm, &samples)) {
+            k_mutex_lock(&audio_mutex, K_FOREVER);
+
             /* Store frame reference */
             audio_state.current_frame = pcm;
             audio_state.current_samples = samples;
@@ -61,6 +71,8 @@ static void audio_work_handler(struct k_work *work)
             /* Update duration and frame count */
             audio_state.frame_count++;
             audio_state.duration_ms = audio_state.frame_count * AUDIO_FRAME_DURATION_MS;
+
+            k_mutex_unlock(&audio_mutex);
 
             /* Note: State machine controls recording lifecycle */
             /* Do not auto-stop here to avoid race conditions */
@@ -160,17 +172,23 @@ void audio_stop_recording(void)
 
 bool audio_has_new_frame(void)
 {
-    return audio_state.new_frame_available;
+    k_mutex_lock(&audio_mutex, K_FOREVER);
+    bool result = audio_state.new_frame_available;
+    k_mutex_unlock(&audio_mutex);
+    return result;
 }
 
 bool audio_get_frame(int16_t **pcm, uint16_t *samples)
 {
-    if (!audio_state.new_frame_available) {
+    if (pcm == NULL || samples == NULL) {
+        LOG_ERR("Invalid parameters");
         return false;
     }
 
-    if (pcm == NULL || samples == NULL) {
-        LOG_ERR("Invalid parameters");
+    k_mutex_lock(&audio_mutex, K_FOREVER);
+
+    if (!audio_state.new_frame_available) {
+        k_mutex_unlock(&audio_mutex);
         return false;
     }
 
@@ -181,15 +199,22 @@ bool audio_get_frame(int16_t **pcm, uint16_t *samples)
     /* Mark frame as consumed */
     audio_state.new_frame_available = false;
 
+    k_mutex_unlock(&audio_mutex);
     return true;
 }
 
 bool audio_is_recording(void)
 {
-    return audio_state.recording;
+    k_mutex_lock(&audio_mutex, K_FOREVER);
+    bool result = audio_state.recording;
+    k_mutex_unlock(&audio_mutex);
+    return result;
 }
 
 uint32_t audio_get_duration_ms(void)
 {
-    return audio_state.duration_ms;
+    k_mutex_lock(&audio_mutex, K_FOREVER);
+    uint32_t result = audio_state.duration_ms;
+    k_mutex_unlock(&audio_mutex);
+    return result;
 }

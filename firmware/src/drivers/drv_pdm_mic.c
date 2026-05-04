@@ -59,8 +59,13 @@ static void mic_generate_fake_frame(void)
     }
     counter += MIC_SAMPLES_PER_FRAME;
 
-    mic_state.frame_ready = true;
+    /* Update write index first, then set flag (ensures atomicity) */
     mic_state.write_idx = (mic_state.write_idx + 1) % MIC_NUM_BUFFERS;
+
+    /* Memory barrier to ensure write_idx is updated before frame_ready */
+    __sync_synchronize();
+
+    mic_state.frame_ready = true;
 }
 
 static void mic_fake_timer_handler(struct k_timer *timer)
@@ -200,17 +205,34 @@ void mic_stop(void)
 
 bool mic_has_frame(void)
 {
-    return mic_state.frame_ready;
+    /* Use interrupt lock for atomic read */
+    unsigned int key = irq_lock();
+    bool result = mic_state.frame_ready;
+    irq_unlock(key);
+    return result;
 }
 
 bool mic_get_frame(int16_t **pcm, uint16_t *samples)
 {
-    if (!mic_state.frame_ready) {
+    /* Check parameters first */
+    if (pcm == NULL || samples == NULL) {
+        LOG_ERR("Invalid parameters");
         return false;
     }
 
-    if (pcm == NULL || samples == NULL) {
-        LOG_ERR("Invalid parameters");
+    /* Use interrupt lock to protect critical section */
+    unsigned int key = irq_lock();
+
+    if (!mic_state.frame_ready) {
+        irq_unlock(key);
+        return false;
+    }
+
+    /* Boundary check for read_idx */
+    if (mic_state.read_idx >= MIC_NUM_BUFFERS) {
+        LOG_ERR("Invalid read_idx: %u", mic_state.read_idx);
+        mic_state.read_idx = 0;  /* Recover */
+        irq_unlock(key);
         return false;
     }
 
@@ -222,5 +244,6 @@ bool mic_get_frame(int16_t **pcm, uint16_t *samples)
     mic_state.read_idx = (mic_state.read_idx + 1) % MIC_NUM_BUFFERS;
     mic_state.frame_ready = false;
 
+    irq_unlock(key);
     return true;
 }
