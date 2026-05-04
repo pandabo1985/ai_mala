@@ -184,7 +184,14 @@ static void handle_idle_state(void)
 
 static void handle_confirm_window_state(void)
 {
-    uint32_t elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    /* Use safe time difference calculation to handle overflow */
+    uint32_t elapsed_ticks;
+    if (g_app_ctx.tick_counter >= g_app_ctx.state_enter_tick) {
+        elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    } else {
+        /* Handle overflow: tick_counter wrapped around */
+        elapsed_ticks = (UINT32_MAX - g_app_ctx.state_enter_tick) + g_app_ctx.tick_counter + 1;
+    }
 
 #ifdef CONFIG_ZTEST
     float delta_angle = fake_motion_get_delta_angle();
@@ -219,7 +226,14 @@ static void handle_confirm_window_state(void)
 
 static void handle_recording_state(void)
 {
-    uint32_t elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    /* Use safe time difference calculation to handle overflow */
+    uint32_t elapsed_ticks;
+    if (g_app_ctx.tick_counter >= g_app_ctx.state_enter_tick) {
+        elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    } else {
+        /* Handle overflow: tick_counter wrapped around */
+        elapsed_ticks = (UINT32_MAX - g_app_ctx.state_enter_tick) + g_app_ctx.tick_counter + 1;
+    }
 
     /* Process audio frames and update RMS feedback */
     if (audio_has_new_frame()) {
@@ -250,7 +264,14 @@ static void handle_recording_state(void)
 
 static void handle_finishing_state(void)
 {
-    uint32_t elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    /* Use safe time difference calculation to handle overflow */
+    uint32_t elapsed_ticks;
+    if (g_app_ctx.tick_counter >= g_app_ctx.state_enter_tick) {
+        elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    } else {
+        /* Handle overflow: tick_counter wrapped around */
+        elapsed_ticks = (UINT32_MAX - g_app_ctx.state_enter_tick) + g_app_ctx.tick_counter + 1;
+    }
 
     /* Timeout protection */
     if (elapsed_ticks >= FINISHING_TIMEOUT_TICKS) {
@@ -267,7 +288,14 @@ static void handle_finishing_state(void)
 
 static void handle_export_state(void)
 {
-    uint32_t elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    /* Use safe time difference calculation to handle overflow */
+    uint32_t elapsed_ticks;
+    if (g_app_ctx.tick_counter >= g_app_ctx.state_enter_tick) {
+        elapsed_ticks = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    } else {
+        /* Handle overflow: tick_counter wrapped around */
+        elapsed_ticks = (UINT32_MAX - g_app_ctx.state_enter_tick) + g_app_ctx.tick_counter + 1;
+    }
 
     /* Timeout protection */
     if (elapsed_ticks >= EXPORT_TIMEOUT_TICKS) {
@@ -311,7 +339,14 @@ static bool detect_anomaly(void)
     }
 
     /* Check if state has been stuck for too long */
-    uint32_t elapsed = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    uint32_t elapsed;
+    if (g_app_ctx.tick_counter >= g_app_ctx.state_enter_tick) {
+        elapsed = g_app_ctx.tick_counter - g_app_ctx.state_enter_tick;
+    } else {
+        /* Handle overflow */
+        elapsed = (UINT32_MAX - g_app_ctx.state_enter_tick) + g_app_ctx.tick_counter + 1;
+    }
+
     if (elapsed > 6000) {  /* 60 seconds */
         log_error("[APP] State stuck for too long: %u ticks", elapsed);
         return true;
