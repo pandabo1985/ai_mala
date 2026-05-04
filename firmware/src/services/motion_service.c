@@ -24,6 +24,9 @@ static inline float simple_fabs(float x)
 /* Threshold for detecting significant rotation (deg/s) */
 #define GYRO_THRESHOLD          5.0f
 
+/* Maximum valid gyro value (deg/s) for ±2000°/s range */
+#define GYRO_MAX_VALUE          2000.0f
+
 /* Motion tracking state */
 static struct {
     bool initialized;
@@ -65,6 +68,12 @@ void motion_service_update(void)
 
     float gx, gy, gz;
     if (!imu_read_gyro(&gx, &gy, &gz)) {
+        return;
+    }
+
+    /* Validate gyro data range */
+    if (simple_fabs(gz) > GYRO_MAX_VALUE) {
+        /* Invalid data, possibly hardware fault */
         return;
     }
 
