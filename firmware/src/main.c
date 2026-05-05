@@ -91,6 +91,10 @@ int main(void)
         sys_reboot(SYS_REBOOT_COLD);
     }
 
+    /* Test LED: Start breathing effect immediately */
+    log_info("[BOOT] Starting LED test - breathing effect");
+    light_set_mode(LIGHT_BREATH);
+
     /* Main loop */
     uint32_t last_tick_time = k_uptime_get_32();
     uint32_t last_battery_check = 0;
