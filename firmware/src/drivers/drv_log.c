@@ -14,11 +14,19 @@
 
 LOG_MODULE_REGISTER(drv_log, LOG_LEVEL_INF);
 
+static bool initialized = false;
+
 void drv_log_init(void)
 {
+    /* Return if already initialized (idempotent) */
+    if (initialized) {
+        return;
+    }
+
     /* Zephyr logging is initialized by the kernel */
     /* Print startup banner */
     LOG_INF("[BOOT] 23AB firmware start");
+    initialized = true;
 }
 
 void log_info(const char *fmt, ...)

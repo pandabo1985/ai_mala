@@ -23,6 +23,11 @@ static bool initialized = false;
 
 void led_init(void)
 {
+    /* Return if already initialized (idempotent) */
+    if (initialized) {
+        return;
+    }
+
     gpio_dev = device_get_binding(LED_PORT);
 
     if (!gpio_dev) {
