@@ -14,6 +14,8 @@
 #include "drivers/drv_charger.h"
 #include "drivers/drv_wireless_charger.h"
 #include "drivers/drv_nfc.h"
+#include "drivers/drv_bmi1720.h"
+#include "drivers/drv_pdm_mic.h"
 #include "app/board_self_test.h"
 #include "app/app_state_machine.h"
 #include "services/light_service.h"
@@ -166,6 +168,21 @@ int main(void)
         /* Set device info for NFC */
         nfc_set_device_info("ARCH_BEAD", "1.0.0");
         nfc_enable(true);
+    }
+
+    /* Initialize BMI1720 IMU */
+    if (!imu_init()) {
+        log_error("[BOOT] BMI1720 init failed");
+    } else {
+        uint8_t chip_id = 0;
+        if (imu_read_chip_id(&chip_id)) {
+            log_info("[BOOT] BMI1720 chip ID: 0x%02X", chip_id);
+        }
+    }
+
+    /* Initialize PDM microphone */
+    if (!mic_init()) {
+        log_error("[BOOT] PDM microphone init failed");
     }
 
     /* Initialize application */

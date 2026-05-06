@@ -71,6 +71,11 @@ void fake_imu_reset(void)
 
 bool imu_init(void)
 {
+    /* Return success if already initialized (idempotent) */
+    if (initialized) {
+        return true;
+    }
+
 #ifdef CONFIG_BMI1720_FAKE
     /* Fake initialization always succeeds */
     initialized = true;
