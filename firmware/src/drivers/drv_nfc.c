@@ -2,6 +2,15 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * NFC Driver - Near Field Communication
+ *
+ * Hardware: NFC1/NFC2 pins connected to nRF54L15 integrated NFC peripheral
+ * Status: Framework implemented, waiting for Zephyr nRF54L15 NFC support
+ *
+ * Note: The nRF54L15 has integrated NFC capability, but Zephyr RTOS support
+ * for nRF54L15 NFC peripheral is pending. Once available, this driver can be
+ * upgraded from fake mode to real NFC communication.
+ *
+ * Reference: docs/reference/23AB_02_电路原理图技术指导.md - Section 6
  */
 
 #include "drv_nfc.h"
@@ -37,7 +46,17 @@ bool nfc_init(void)
             return true;
         }
         log_info("[NFC] NFC peripheral available");
-        /* NFC peripheral initialization pending Zephyr nRF54L15 support */
+        /* NFC peripheral initialization pending Zephyr nRF54L15 support
+         *
+         * Hardware ready: NFC1/NFC2 pins connected to nRF54L15
+         * Waiting for: Zephyr RTOS NFC driver for nRF54L15
+         *
+         * When available, implement:
+         * 1. NFC peripheral initialization
+         * 2. NDEF message formatting
+         * 3. NFC field detection
+         * 4. Read/write operations
+         */
     #else
         log_warn("[NFC] NFC not configured in device tree");
     #endif
