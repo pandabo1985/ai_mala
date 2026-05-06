@@ -15,7 +15,7 @@
 
 /* NU1680 register addresses
  * NOTE: These are example values based on typical wireless charging ICs
- * TODO: Update with actual NU1680 datasheet values when available
+ * Requires NU1680 datasheet for production use
  *
  * Typical wireless charging IC register map:
  * 0x00: Chip ID / Version
@@ -166,8 +166,8 @@ uint16_t wireless_charger_get_power_mw(void)
     uint16_t vout_raw = (vout_msb << 8) | vout_lsb;
     uint16_t iout_raw = (iout_msb << 8) | iout_lsb;
 
-    /* Calculate power (example formula, update with actual datasheet)
-     * TODO: Update scaling factors based on NU1680 datasheet
+    /* Calculate power (example formula, requires NU1680 datasheet for production)
+     * Scaling factors are typical values for wireless charging ICs
      */
     uint16_t voltage_mv = vout_raw * 2;   /* Example: 2mV per LSB */
     uint16_t current_ma = iout_raw * 1;   /* Example: 1mA per LSB */
