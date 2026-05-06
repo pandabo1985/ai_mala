@@ -16,6 +16,7 @@
 #include "drivers/drv_nfc.h"
 #include "drivers/drv_bmi1720.h"
 #include "drivers/drv_pdm_mic.h"
+#include "drivers/drv_led_strip.h"
 #include "app/board_self_test.h"
 #include "app/app_state_machine.h"
 #include "services/light_service.h"
@@ -160,6 +161,9 @@ int main(void)
     if (!wireless_charger_init()) {
         log_error("[BOOT] Wireless charger init failed");
     }
+
+    /* Initialize LED driver */
+    led_init();
 
     /* Initialize NFC */
     if (!nfc_init()) {
