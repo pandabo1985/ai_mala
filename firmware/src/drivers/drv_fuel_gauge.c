@@ -96,5 +96,19 @@ uint16_t fuel_gauge_get_voltage_mv(void)
 
 bool fuel_gauge_is_charging(void)
 {
+    if (!initialized) {
+        return false;
+    }
+#ifdef CONFIG_FUEL_GAUGE_FAKE
     return false;
+#else
+    /* Read MODE register to check charging status */
+    uint16_t mode = 0;
+    if (i2c_burst_read(i2c_dev, LP6248_I2C_ADDR,
+                       LP6248_REG_MODE, (uint8_t*)&mode, 2) != 0) {
+        return false;
+    }
+    /* Bit 0 indicates charging status */
+    return (mode & 0x0001) != 0;
+#endif
 }
