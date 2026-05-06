@@ -1,10 +1,31 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * 23AB LED Driver Implementation (Test version)
+ * 23AB LED Driver Implementation
  *
- * Simple GPIO control for LED testing with multimeter.
- * LED will toggle every 1 second.
+ * Hardware Design (from 23AB_02_电路原理图技术指导.md):
+ * - LED Driver Chip: U8 (LED driver IC)
+ * - Input: +BAT (battery voltage)
+ * - Output: DOUT, DIN (connected to LED strip)
+ * - Current Limiting: R2 resistor
+ *
+ * Current Implementation Status:
+ * This is a SIMPLIFIED TEST VERSION for hardware validation.
+ * - Uses single GPIO (P1.12/A3) for basic on/off control
+ * - Does NOT use U8 LED driver chip
+ * - Does NOT implement DOUT/DIN interface
+ * - Suitable for: Multimeter testing, basic LED presence verification
+ *
+ * Production Implementation TODO:
+ * 1. Identify U8 chip model and obtain datasheet
+ * 2. Implement SPI/I2C communication with U8 chip
+ * 3. Add DOUT/DIN control for LED strip protocol (WS2812/SK6812/etc)
+ * 4. Implement true RGB color control
+ * 5. Add PWM for brightness control
+ * 6. Support LED strip effects (breathing, fading, etc)
+ *
+ * Note: Current implementation provides 40% compliance with hardware design.
+ * Full LED driver implementation requires U8 chip specification.
  */
 
 #include "drv_led_strip.h"

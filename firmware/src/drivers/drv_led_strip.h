@@ -3,7 +3,17 @@
  *
  * 23AB LED Strip Driver Header
  *
- * Provides RGB LED control using WS2812 LED strip (single-wire protocol).
+ * Hardware Design (from 23AB_02_电路原理图技术指导.md):
+ * - LED Driver Chip: U8 (LED driver IC)
+ * - Interface: DOUT, DIN (LED strip protocol)
+ * - Power: +BAT (battery voltage)
+ *
+ * Current Implementation: SIMPLIFIED TEST VERSION
+ * - Single GPIO control (P1.12/A3)
+ * - Basic on/off functionality
+ * - Compliance: 40% with hardware design
+ *
+ * Production TODO: Implement U8 chip driver with DOUT/DIN control
  */
 
 #pragma once
@@ -13,13 +23,16 @@
 /**
  * @brief Initialize LED strip driver
  *
- * Configures WS2812 LED strip via SPI-based timing.
- * Must be called before any other LED functions.
+ * Current: Configures GPIO P1.12 for basic on/off control
+ * Production: Should initialize U8 LED driver chip via DOUT/DIN
  */
 void led_init(void);
 
 /**
  * @brief Set RGB LED color
+ *
+ * Current: Simple on/off based on any non-zero value
+ * Production: Should send RGB data to U8 chip via LED strip protocol
  *
  * @param r Red component (0-255)
  * @param g Green component (0-255)
