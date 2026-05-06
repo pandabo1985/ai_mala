@@ -42,3 +42,10 @@ void led_set_brightness(uint8_t brightness);
  * Sets all RGB channels to 0.
  */
 void led_off(void);
+
+/**
+ * @brief Toggle LED for testing (multimeter)
+ *
+ * Toggles LED state every call for voltage measurement.
+ */
+void led_toggle_for_test(void);

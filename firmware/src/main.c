@@ -9,6 +9,7 @@
 #include <zephyr/sys/reboot.h>
 #include "board/board_config.h"
 #include "drivers/drv_log.h"
+#include "drivers/drv_led_strip.h"
 #include "app/board_self_test.h"
 #include "app/app_state_machine.h"
 #include "services/light_service.h"
@@ -91,15 +92,17 @@ int main(void)
         sys_reboot(SYS_REBOOT_COLD);
     }
 
-    /* Test LED: Start breathing effect immediately */
-    log_info("[BOOT] Starting LED test - breathing effect");
-    light_set_mode(LIGHT_BREATH);
+    /* LED test mode: Blink every 1 second for multimeter testing */
+    log_info("[BOOT] Starting LED blink test - measure voltage on A3 pin");
+    log_info("[BOOT] LED will toggle: 0V -> 3.3V -> 0V -> 3.3V ...");
 
     /* Main loop */
     uint32_t last_tick_time = k_uptime_get_32();
     uint32_t last_battery_check = 0;
+    uint32_t last_led_toggle = 0;
     const uint32_t tick_interval_ms = 10;
     const uint32_t battery_check_interval_ms = 60000;  /* Check every 60s */
+    const uint32_t led_toggle_interval_ms = 1000;      /* Toggle every 1s */
 
     while (1) {
         /* Feed watchdog */
@@ -113,6 +116,12 @@ int main(void)
             /* TODO: Add fuel gauge driver and check battery level */
             /* If battery < 5%, enter safe mode or shutdown */
             last_battery_check = current_time;
+        }
+
+        /* LED toggle for testing */
+        if (current_time - last_led_toggle >= led_toggle_interval_ms) {
+            led_toggle_for_test();
+            last_led_toggle = current_time;
         }
 
         /* Calculate actual elapsed time */
