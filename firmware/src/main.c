@@ -10,13 +10,54 @@
 #include "board/board_config.h"
 #include "drivers/drv_log.h"
 #include "drivers/drv_led_strip.h"
+#include "drivers/drv_fuel_gauge.h"
+#include "drivers/drv_charger.h"
+#include "drivers/drv_wireless_charger.h"
+#include "drivers/drv_nfc.h"
 #include "app/board_self_test.h"
 #include "app/app_state_machine.h"
 #include "services/light_service.h"
+// BLE temporarily disabled for nRF54L15 compatibility
+// #include "services/ble_service.h"
+// #include "services/ble_status_service.h"
+// #include "services/ble_control_service.h"
 
 /* Watchdog device */
 static const struct device *wdt = NULL;
 static int wdt_channel_id = -1;
+
+#if 0  // BLE temporarily disabled
+/* BLE LED control callback */
+static void on_led_control(const led_control_t *control)
+{
+    log_info("[MAIN] LED control: R=%d G=%d B=%d Br=%d",
+             control->red, control->green, control->blue, control->brightness);
+    /* TODO: Apply LED control to LED driver */
+}
+
+/* BLE device command callback */
+static void on_device_cmd(device_cmd_t cmd)
+{
+    log_info("[MAIN] Device command: 0x%02X", cmd);
+
+    switch (cmd) {
+        case DEVICE_CMD_REBOOT:
+            log_info("[MAIN] Rebooting device...");
+            k_msleep(100);
+            sys_reboot(SYS_REBOOT_COLD);
+            break;
+        case DEVICE_CMD_FACTORY_RESET:
+            log_info("[MAIN] Factory reset not implemented");
+            break;
+        case DEVICE_CMD_SLEEP:
+            log_info("[MAIN] Sleep mode not implemented");
+            break;
+        default:
+            log_warn("[MAIN] Unknown device command: 0x%02X", cmd);
+            break;
+    }
+}
+#endif
 
 /* Safe mode: blink red LED */
 static void enter_safe_mode(void)
@@ -85,16 +126,54 @@ int main(void)
         return 1;
     }
 
+#if 0  // BLE temporarily disabled
+    /* Initialize BLE services */
+    log_info("[BOOT] Initializing BLE services");
+    if (!ble_service_init()) {
+        log_error("[BOOT] BLE service init failed");
+    }
+    if (!ble_status_service_init()) {
+        log_error("[BOOT] BLE status service init failed");
+    }
+    if (!ble_control_service_init()) {
+        log_error("[BOOT] BLE control service init failed");
+    }
+
+    /* Register BLE callbacks */
+    ble_control_register_led_callback(on_led_control);
+    ble_control_register_cmd_callback(on_device_cmd);
+#endif
+
+    /* Initialize fuel gauge */
+    if (!fuel_gauge_init()) {
+        log_error("[BOOT] Fuel gauge init failed");
+    }
+
+    /* Initialize charger */
+    if (!charger_init()) {
+        log_error("[BOOT] Charger init failed");
+    }
+
+    /* Initialize wireless charger */
+    if (!wireless_charger_init()) {
+        log_error("[BOOT] Wireless charger init failed");
+    }
+
+    /* Initialize NFC */
+    if (!nfc_init()) {
+        log_error("[BOOT] NFC init failed");
+    } else {
+        /* Set device info for NFC */
+        nfc_set_device_info("ARCH_BEAD", "1.0.0");
+        nfc_enable(true);
+    }
+
     /* Initialize application */
     if (!app_init()) {
         log_error("[BOOT] App init failed, rebooting...");
         k_msleep(1000);
         sys_reboot(SYS_REBOOT_COLD);
     }
-
-    /* LED test mode: Blink every 1 second for multimeter testing */
-    log_info("[BOOT] Starting LED blink test - measure voltage on A3 pin");
-    log_info("[BOOT] LED will toggle: 0V -> 3.3V -> 0V -> 3.3V ...");
 
     /* Main loop */
     uint32_t last_tick_time = k_uptime_get_32();
@@ -110,11 +189,51 @@ int main(void)
             wdt_feed(wdt, wdt_channel_id);
         }
 
-        /* Periodic battery check */
         uint32_t current_time = k_uptime_get_32();
+
+        /* Periodic battery check and BLE update */
         if (current_time - last_battery_check >= battery_check_interval_ms) {
-            /* TODO: Add fuel gauge driver and check battery level */
-            /* If battery < 5%, enter safe mode or shutdown */
+            uint8_t soc = fuel_gauge_get_soc();
+            uint16_t voltage = fuel_gauge_get_voltage_mv();
+            bool charging = fuel_gauge_is_charging();
+
+            /* Check charger status */
+            charge_status_t charge_status = charger_get_status();
+            const char *charge_str[] = {
+                "not charging", "charging", "full", "error"
+            };
+
+            /* Check wireless charger */
+            bool wireless_power = wireless_charger_has_power();
+
+            log_info("[MAIN] Battery: %d%%, %dmV, %s",
+                     soc, voltage, charging ? "charging" : "not charging");
+            log_info("[MAIN] Charger: %s, Wireless: %s",
+                     charge_str[charge_status],
+                     wireless_power ? "active" : "inactive");
+
+            if (wireless_power) {
+                uint16_t power_mw = wireless_charger_get_power_mw();
+                int8_t temp = wireless_charger_get_temperature();
+                log_info("[MAIN] Wireless: %dmW, %d°C", power_mw, temp);
+            }
+
+#if 0  // BLE temporarily disabled
+            /* Update BLE status */
+            battery_status_t battery_status = {
+                .level = soc,
+                .voltage_mv = voltage,
+                .charging = charging
+            };
+            ble_status_update_battery(&battery_status);
+#endif
+
+            /* Low battery protection */
+            if (soc < 5 && !charging) {
+                log_warn("[MAIN] Low battery, entering safe mode");
+                enter_safe_mode();
+            }
+
             last_battery_check = current_time;
         }
 

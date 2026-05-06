@@ -76,6 +76,21 @@
     };
 };
 
+/* I2C22 for wireless charger (NU1680) */
+&i2c22 {
+    compatible = "nordic,nrf-twim";
+    status = "okay";
+    pinctrl-0 = <&i2c22_default>;
+    pinctrl-1 = <&i2c22_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-frequency = <I2C_BITRATE_FAST>;
+
+    wireless_charger: nu1680@61 {
+        compatible = "nuvoton,nu1680";
+        reg = <0x61>;
+    };
+};
+
 &pdm20 {
     status = "okay";
     pinctrl-0 = <&pdm20_default>;
@@ -133,6 +148,21 @@
     i2c21_sleep: i2c21_sleep {
         group1 {
             psels = <NRF_PSEL(TWIM_SDA, 1, 7)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 8)>;
+            low-power-enable;
+        };
+    };
+
+    i2c22_default: i2c22_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 1)>,
+                    <NRF_PSEL(TWIM_SCL, 1, 8)>;
+        };
+    };
+
+    i2c22_sleep: i2c22_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 1)>,
                     <NRF_PSEL(TWIM_SCL, 1, 8)>;
             low-power-enable;
         };

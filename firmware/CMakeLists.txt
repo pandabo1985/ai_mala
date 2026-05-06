@@ -16,11 +16,18 @@ target_sources(app PRIVATE
     src/drivers/drv_bmi1720.c
     src/drivers/drv_pdm_mic.c
     src/drivers/drv_fuel_gauge.c
+    src/drivers/drv_charger.c
+    src/drivers/drv_wireless_charger.c
+    src/drivers/drv_nfc.c
     src/services/light_service.c
     src/services/rms_service.c
     src/services/motion_service.c
     src/services/audio_service.c
     src/services/export_service.c
+    # BLE services temporarily disabled
+    # src/services/ble_service.c
+    # src/services/ble_status_service.c
+    # src/services/ble_control_service.c
     src/app/app_state_machine.c
     src/app/board_self_test.c
 )
