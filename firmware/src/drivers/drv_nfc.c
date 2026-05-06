@@ -21,13 +21,23 @@ bool nfc_init(void)
 {
     log_info("[NFC] Initializing NFC driver");
 
+#ifdef CONFIG_NFC
     /* Check if NFC is available in device tree */
-#if DT_NODE_HAS_STATUS(DT_NODELABEL(nfc), okay)
-    log_info("[NFC] NFC peripheral available");
-    /* TODO: Initialize NFC peripheral when Zephyr NFC support is available */
+    #if DT_NODE_HAS_STATUS(DT_NODELABEL(nfct), okay)
+        const struct device *nfc_dev = DEVICE_DT_GET(DT_NODELABEL(nfct));
+        if (!device_is_ready(nfc_dev)) {
+            log_warn("[NFC] NFC device not ready, using fake mode");
+            initialized = true;
+            enabled = false;
+            return true;
+        }
+        log_info("[NFC] NFC peripheral available");
+        /* TODO: Initialize NFC peripheral when Zephyr NFC support is confirmed */
+    #else
+        log_warn("[NFC] NFC not configured in device tree");
+    #endif
 #else
-    log_warn("[NFC] NFC not configured in device tree");
-    log_warn("[NFC] Using fake mode");
+    log_warn("[NFC] CONFIG_NFC not enabled, using fake mode");
 #endif
 
     initialized = true;

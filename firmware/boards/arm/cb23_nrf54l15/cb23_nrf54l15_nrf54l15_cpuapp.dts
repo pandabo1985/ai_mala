@@ -12,12 +12,22 @@
         zephyr,sram = &cpuapp_sram;
         zephyr,flash = &cpuapp_rram;
         zephyr,code-partition = &slot0_partition;
+        zephyr,bt-hci = &bt_hci_sdc;
     };
 
     aliases {
         charger-bat-full = &gpio0;
         charger-chrg = &gpio0;
         charger-prog = &gpio0;
+    };
+
+    /* NFC GPIO pins configuration
+     * P1.02 and P1.03 are reserved for NFC antenna
+     * These pins can be used as GPIO when NFC is not enabled
+     */
+    nfc_pins {
+        nfc1-gpios = <&gpio1 2 0>;  /* P1.02 - NFC1 */
+        nfc2-gpios = <&gpio1 3 0>;  /* P1.03 - NFC2 */
     };
 };
 
@@ -210,3 +220,10 @@
         };
     };
 };
+
+/* NFC peripheral (nfct)
+ * Uncomment when NFC support is confirmed
+&nfct {
+    status = "okay";
+};
+*/
