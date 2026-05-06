@@ -20,16 +20,19 @@
 #include "app/board_self_test.h"
 #include "app/app_state_machine.h"
 #include "services/light_service.h"
-// BLE temporarily disabled for nRF54L15 compatibility
-// #include "services/ble_service.h"
-// #include "services/ble_status_service.h"
-// #include "services/ble_control_service.h"
+
+/* BLE services - conditionally compiled based on nRF54L15 support */
+#ifdef CONFIG_BLE_ENABLED
+#include "services/ble_service.h"
+#include "services/ble_status_service.h"
+#include "services/ble_control_service.h"
+#endif
 
 /* Watchdog device */
 static const struct device *wdt = NULL;
 static int wdt_channel_id = -1;
 
-#if 0  // BLE temporarily disabled
+#ifdef CONFIG_BLE_ENABLED
 /* BLE LED control callback */
 static void on_led_control(const led_control_t *control)
 {
@@ -60,7 +63,7 @@ static void on_device_cmd(device_cmd_t cmd)
             break;
     }
 }
-#endif
+#endif /* CONFIG_BLE_ENABLED */
 
 /* Safe mode: blink red LED */
 static void enter_safe_mode(void)
@@ -129,7 +132,7 @@ int main(void)
         return 1;
     }
 
-#if 0  // BLE temporarily disabled
+#ifdef CONFIG_BLE_ENABLED
     /* Initialize BLE services */
     log_info("[BOOT] Initializing BLE services");
     if (!ble_service_init()) {
@@ -145,7 +148,7 @@ int main(void)
     /* Register BLE callbacks */
     ble_control_register_led_callback(on_led_control);
     ble_control_register_cmd_callback(on_device_cmd);
-#endif
+#endif /* CONFIG_BLE_ENABLED */
 
     /* Initialize fuel gauge */
     if (!fuel_gauge_init()) {
@@ -239,7 +242,7 @@ int main(void)
                 log_info("[MAIN] Wireless: %dmW, %d°C", power_mw, temp);
             }
 
-#if 0  // BLE temporarily disabled
+#ifdef CONFIG_BLE_ENABLED
             /* Update BLE status */
             battery_status_t battery_status = {
                 .level = soc,
@@ -247,7 +250,7 @@ int main(void)
                 .charging = charging
             };
             ble_status_update_battery(&battery_status);
-#endif
+#endif /* CONFIG_BLE_ENABLED */
 
             /* Low battery protection */
             if (soc < 5 && !charging) {
