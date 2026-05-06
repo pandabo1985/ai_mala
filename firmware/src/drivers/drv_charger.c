@@ -28,6 +28,11 @@ static struct gpio_dt_spec prog_gpio = {0};
 /* Initialize charger driver */
 bool charger_init(void)
 {
+    /* Return success if already initialized (idempotent) */
+    if (initialized) {
+        return true;
+    }
+
     log_info("[CHARGER] Initializing 4054 charger driver");
 
     /* Get GPIO device */

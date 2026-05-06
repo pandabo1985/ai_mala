@@ -19,6 +19,11 @@ static uint16_t nfc_message_len = 0;
 /* Initialize NFC */
 bool nfc_init(void)
 {
+    /* Return success if already initialized (idempotent) */
+    if (initialized) {
+        return true;
+    }
+
     log_info("[NFC] Initializing NFC driver");
 
 #ifdef CONFIG_NFC

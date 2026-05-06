@@ -69,6 +69,11 @@ static int nu1680_write_reg(uint8_t reg, uint8_t value)
 /* Initialize wireless charger */
 bool wireless_charger_init(void)
 {
+    /* Return success if already initialized (idempotent) */
+    if (initialized) {
+        return true;
+    }
+
     log_info("[WIRELESS] Initializing NU1680 wireless charger");
 
     if (!i2c_dev) {

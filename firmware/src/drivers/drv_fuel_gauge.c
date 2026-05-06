@@ -28,6 +28,11 @@ void fake_fuel_gauge_set_soc(uint8_t soc) { fake_soc = soc; }
 
 bool fuel_gauge_init(void)
 {
+    /* Return success if already initialized (idempotent) */
+    if (initialized) {
+        return true;
+    }
+
 #ifdef CONFIG_FUEL_GAUGE_FAKE
     initialized = true;
     fake_soc = 100;
