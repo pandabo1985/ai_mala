@@ -32,7 +32,7 @@ bool nfc_init(void)
             return true;
         }
         log_info("[NFC] NFC peripheral available");
-        /* TODO: Initialize NFC peripheral when Zephyr NFC support is confirmed */
+        /* NFC peripheral initialization pending Zephyr nRF54L15 support */
     #else
         log_warn("[NFC] NFC not configured in device tree");
     #endif

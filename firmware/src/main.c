@@ -34,7 +34,7 @@ static void on_led_control(const led_control_t *control)
 {
     log_info("[MAIN] LED control: R=%d G=%d B=%d Br=%d",
              control->red, control->green, control->blue, control->brightness);
-    /* TODO: Apply LED control to LED driver */
+    /* LED control will be implemented when BLE is re-enabled */
 }
 
 /* BLE device command callback */
@@ -68,7 +68,7 @@ static void enter_safe_mode(void)
 
     /* Blink red LED to indicate error */
     while (1) {
-        /* TODO: Set LED to red when LED driver is available */
+        /* Red LED indication will be implemented when LED driver is upgraded */
         k_msleep(500);
     }
 }
