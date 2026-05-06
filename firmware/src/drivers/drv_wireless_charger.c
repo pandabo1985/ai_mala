@@ -13,12 +13,26 @@
 /* NU1680 I2C address */
 #define NU1680_I2C_ADDR 0x61
 
-/* NU1680 register addresses (example, update with actual datasheet values) */
-#define NU1680_REG_STATUS       0x00
-#define NU1680_REG_VOUT         0x01
-#define NU1680_REG_IOUT         0x02
-#define NU1680_REG_TEMP         0x03
-#define NU1680_REG_CONTROL      0x04
+/* NU1680 register addresses
+ * NOTE: These are example values based on typical wireless charging ICs
+ * TODO: Update with actual NU1680 datasheet values when available
+ *
+ * Typical wireless charging IC register map:
+ * 0x00: Chip ID / Version
+ * 0x01: Status register (charging state, faults)
+ * 0x02-0x03: Output voltage (16-bit, LSB first)
+ * 0x04-0x05: Output current (16-bit, LSB first)
+ * 0x06: Temperature
+ * 0x10: Control register
+ */
+#define NU1680_REG_CHIP_ID      0x00
+#define NU1680_REG_STATUS       0x01
+#define NU1680_REG_VOUT_LSB     0x02
+#define NU1680_REG_VOUT_MSB     0x03
+#define NU1680_REG_IOUT_LSB     0x04
+#define NU1680_REG_IOUT_MSB     0x05
+#define NU1680_REG_TEMP         0x06
+#define NU1680_REG_CONTROL      0x10
 
 /* I2C device */
 #define I2C_NODE DT_NODELABEL(i2c22)
@@ -71,7 +85,7 @@ bool wireless_charger_init(void)
 
     /* Try to read chip ID or status register */
     uint8_t status;
-    int ret = nu1680_read_reg(NU1680_REG_STATUS, &status);
+    int ret = nu1680_read_reg(NU1680_REG_CHIP_ID, &status);
     if (ret < 0) {
         log_warn("[WIRELESS] Failed to communicate with NU1680 (err %d)", ret);
         log_warn("[WIRELESS] Chip may not be present, using fake mode");
@@ -130,19 +144,33 @@ uint16_t wireless_charger_get_power_mw(void)
         return 0;
     }
 
-    uint8_t vout, iout;
+    uint8_t vout_lsb, vout_msb, iout_lsb, iout_msb;
 
-    if (nu1680_read_reg(NU1680_REG_VOUT, &vout) < 0) {
+    /* Read 16-bit voltage (LSB first) */
+    if (nu1680_read_reg(NU1680_REG_VOUT_LSB, &vout_lsb) < 0) {
+        return 0;
+    }
+    if (nu1680_read_reg(NU1680_REG_VOUT_MSB, &vout_msb) < 0) {
         return 0;
     }
 
-    if (nu1680_read_reg(NU1680_REG_IOUT, &iout) < 0) {
+    /* Read 16-bit current (LSB first) */
+    if (nu1680_read_reg(NU1680_REG_IOUT_LSB, &iout_lsb) < 0) {
+        return 0;
+    }
+    if (nu1680_read_reg(NU1680_REG_IOUT_MSB, &iout_msb) < 0) {
         return 0;
     }
 
-    /* Calculate power (example formula, update with actual datasheet) */
-    uint16_t voltage_mv = vout * 20;  /* Example: 20mV per LSB */
-    uint16_t current_ma = iout * 10;  /* Example: 10mA per LSB */
+    /* Combine bytes into 16-bit values */
+    uint16_t vout_raw = (vout_msb << 8) | vout_lsb;
+    uint16_t iout_raw = (iout_msb << 8) | iout_lsb;
+
+    /* Calculate power (example formula, update with actual datasheet)
+     * TODO: Update scaling factors based on NU1680 datasheet
+     */
+    uint16_t voltage_mv = vout_raw * 2;   /* Example: 2mV per LSB */
+    uint16_t current_ma = iout_raw * 1;   /* Example: 1mA per LSB */
 
     return (voltage_mv * current_ma) / 1000;
 }
@@ -182,4 +210,29 @@ bool wireless_charger_enable(bool enable)
 
     log_info("[WIRELESS] Wireless charging %s", enable ? "enabled" : "disabled");
     return true;
+}
+
+/* Dump all registers for debugging */
+void wireless_charger_dump_registers(void)
+{
+    if (!initialized) {
+        log_error("[WIRELESS] Driver not initialized");
+        return;
+    }
+
+    if (!i2c_dev || !device_is_ready(i2c_dev)) {
+        log_warn("[WIRELESS] I2C device not ready, cannot dump registers");
+        return;
+    }
+
+    log_info("[WIRELESS] NU1680 Register dump:");
+    for (uint8_t reg = 0x00; reg <= 0x10; reg++) {
+        uint8_t value;
+        int ret = nu1680_read_reg(reg, &value);
+        if (ret == 0) {
+            log_info("[WIRELESS]   Reg 0x%02X = 0x%02X", reg, value);
+        } else {
+            log_warn("[WIRELESS]   Reg 0x%02X read failed", reg);
+        }
+    }
 }

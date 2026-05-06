@@ -68,3 +68,11 @@ int8_t wireless_charger_get_temperature(void);
  * @return true if successful, false otherwise
  */
 bool wireless_charger_enable(bool enable);
+
+/**
+ * @brief Dump all registers for debugging
+ *
+ * Useful for hardware debugging and verifying register addresses.
+ * Prints all register values from 0x00 to 0x10.
+ */
+void wireless_charger_dump_registers(void);
