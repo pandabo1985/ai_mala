@@ -10,16 +10,17 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
 
-/* GPIO pins for 4054 status
- * Note: These are placeholders. Update with actual pin assignments from hardware team.
- * Current pins: P0.10 (BAT_FULL), P0.11 (CHRG), P0.12 (PROG)
- */
+/* GPIO pins for 4054 status - P0.10, P0.11, P0.12 */
+#define BAT_FULL_PIN 10
+#define CHRG_PIN 11
+#define PROG_PIN 12
 
 /* Charger status tracking */
 static bool initialized = false;
 static uint32_t charge_start_time = 0;
 
-/* GPIO specs - will be initialized at runtime if available */
+/* GPIO device and specs */
+static const struct device *gpio_dev = NULL;
 static struct gpio_dt_spec bat_full_gpio = {0};
 static struct gpio_dt_spec chrg_gpio = {0};
 static struct gpio_dt_spec prog_gpio = {0};
@@ -29,38 +30,62 @@ bool charger_init(void)
 {
     log_info("[CHARGER] Initializing 4054 charger driver");
 
-    /* For now, use fake mode since GPIO pins are not yet configured in device tree
-     * TODO: Configure GPIO pins in device tree and initialize them here
-     */
-    log_warn("[CHARGER] GPIO pins not configured in device tree");
-    log_warn("[CHARGER] Using fake mode");
+    /* Get GPIO device */
+    gpio_dev = DEVICE_DT_GET(DT_NODELABEL(gpio0));
+    if (!device_is_ready(gpio_dev)) {
+        log_error("[CHARGER] GPIO0 device not ready");
+        goto use_fake_mode;
+    }
+
+    /* Initialize GPIO specs */
+    bat_full_gpio.port = gpio_dev;
+    bat_full_gpio.pin = BAT_FULL_PIN;
+    bat_full_gpio.dt_flags = GPIO_ACTIVE_LOW;
+
+    chrg_gpio.port = gpio_dev;
+    chrg_gpio.pin = CHRG_PIN;
+    chrg_gpio.dt_flags = GPIO_ACTIVE_LOW;
+
+    prog_gpio.port = gpio_dev;
+    prog_gpio.pin = PROG_PIN;
+    prog_gpio.dt_flags = GPIO_ACTIVE_LOW;
+
+    /* Configure GPIO pins as inputs */
+    int ret;
+
+    ret = gpio_pin_configure_dt(&bat_full_gpio, GPIO_INPUT);
+    if (ret < 0) {
+        log_error("[CHARGER] Failed to configure BAT_FULL pin: %d", ret);
+        goto use_fake_mode;
+    }
+
+    ret = gpio_pin_configure_dt(&chrg_gpio, GPIO_INPUT);
+    if (ret < 0) {
+        log_error("[CHARGER] Failed to configure CHRG pin: %d", ret);
+        goto use_fake_mode;
+    }
+
+    ret = gpio_pin_configure_dt(&prog_gpio, GPIO_INPUT);
+    if (ret < 0) {
+        log_error("[CHARGER] Failed to configure PROG pin: %d", ret);
+        goto use_fake_mode;
+    }
+
+    log_info("[CHARGER] GPIO pins configured successfully");
+    log_info("[CHARGER] BAT_FULL: P0.%d", BAT_FULL_PIN);
+    log_info("[CHARGER] CHRG: P0.%d", CHRG_PIN);
+    log_info("[CHARGER] PROG: P0.%d", PROG_PIN);
+
     initialized = true;
     return true;
 
-    /* Future implementation when GPIO is configured:
-     *
-     * const struct device *gpio0 = DEVICE_DT_GET(DT_NODELABEL(gpio0));
-     * if (!device_is_ready(gpio0)) {
-     *     log_error("[CHARGER] GPIO0 device not ready");
-     *     return false;
-     * }
-     *
-     * bat_full_gpio.port = gpio0;
-     * bat_full_gpio.pin = 10;
-     * bat_full_gpio.dt_flags = GPIO_ACTIVE_LOW;
-     *
-     * chrg_gpio.port = gpio0;
-     * chrg_gpio.pin = 11;
-     * chrg_gpio.dt_flags = GPIO_ACTIVE_LOW;
-     *
-     * prog_gpio.port = gpio0;
-     * prog_gpio.pin = 12;
-     * prog_gpio.dt_flags = GPIO_ACTIVE_LOW;
-     *
-     * gpio_pin_configure_dt(&bat_full_gpio, GPIO_INPUT);
-     * gpio_pin_configure_dt(&chrg_gpio, GPIO_INPUT);
-     * gpio_pin_configure_dt(&prog_gpio, GPIO_INPUT);
-     */
+use_fake_mode:
+    /* Fallback to fake mode if GPIO initialization failed */
+    log_warn("[CHARGER] GPIO initialization failed");
+    log_warn("[CHARGER] Using fake mode");
+    gpio_dev = NULL;
+    initialized = true;
+    return true;
 }
 
 /* Get charging status */
@@ -71,7 +96,7 @@ charge_status_t charger_get_status(void)
     }
 
     /* Fake mode if GPIO not configured */
-    if (!bat_full_gpio.port || !chrg_gpio.port) {
+    if (!gpio_dev || !bat_full_gpio.port || !chrg_gpio.port) {
         return CHARGE_STATUS_NOT_CHARGING;
     }
 

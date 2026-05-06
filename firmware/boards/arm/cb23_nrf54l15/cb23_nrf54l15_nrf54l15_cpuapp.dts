@@ -13,6 +13,20 @@
         zephyr,flash = &cpuapp_rram;
         zephyr,code-partition = &slot0_partition;
     };
+
+    aliases {
+        charger-bat-full = &gpio0;
+        charger-chrg = &gpio0;
+        charger-prog = &gpio0;
+    };
+};
+
+&gpio0 {
+    status = "okay";
+};
+
+&gpiote30 {
+    status = "okay";
 };
 
 &uart00 {
