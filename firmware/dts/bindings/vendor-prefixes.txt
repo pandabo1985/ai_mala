@@ -1,0 +1,2 @@
+cb23	CB23 custom board firmware
+lowpower	Lowpower Semiconductor

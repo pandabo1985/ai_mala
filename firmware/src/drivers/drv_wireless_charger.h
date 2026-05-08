@@ -3,7 +3,9 @@
  *
  * Wireless Charger Driver - NU1680 IC
  *
- * Provides interface to NU1680 wireless charging receiver IC via I2C.
+ * 23AB_02 V2 does not assign NU1680 control/status pins to the MCU.
+ * This API reports safe default values unless a future board revision adds a
+ * verified MCU control bus.
  */
 
 #pragma once
@@ -25,7 +27,8 @@ typedef enum {
 /**
  * @brief Initialize wireless charger driver
  *
- * Configures I2C communication with NU1680 IC.
+ * Records that NU1680 is present in the power path. No MCU control bus is
+ * configured on 23AB_02 V2.
  *
  * @return true if initialization successful, false otherwise
  */
@@ -34,7 +37,7 @@ bool wireless_charger_init(void);
 /**
  * @brief Get wireless charging status
  *
- * Reads status from NU1680 IC via I2C.
+ * Returns a safe default on 23AB_02 V2 because status pins are not connected.
  *
  * @return Current wireless charging status
  */
@@ -65,14 +68,13 @@ int8_t wireless_charger_get_temperature(void);
  * @brief Enable/disable wireless charging
  *
  * @param enable true to enable, false to disable
- * @return true if successful, false otherwise
+ * @return false on 23AB_02 V2 because EN/control is not assigned to MCU
  */
 bool wireless_charger_enable(bool enable);
 
 /**
  * @brief Dump all registers for debugging
  *
- * Useful for hardware debugging and verifying register addresses.
- * Prints all register values from 0x00 to 0x10.
+ * No-op on 23AB_02 V2 because no verified NU1680 register bus exists.
  */
 void wireless_charger_dump_registers(void);

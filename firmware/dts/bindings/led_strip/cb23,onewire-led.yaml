@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: CB23 single-wire RGB LED compatible with WS2812/SK6812-style DIN timing.
+
+compatible: "cb23,onewire-led"
+
+include: base.yaml
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true
+    description: GPIO connected to the LED DIN pin.
+
+  chain-length:
+    type: int
+    required: true
+    description: Number of LEDs in the single-wire chain.
+
+  color-mapping:
+    type: array
+    required: true
+    description: LED color order using LED_COLOR_ID_* values.
+
+  reset-delay-us:
+    type: int
+    default: 80
+    description: Low-level reset/latch delay after a frame.

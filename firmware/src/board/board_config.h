@@ -12,19 +12,17 @@
 /**
  * @brief Board configuration structure
  *
- * Contains pin mappings and configuration for the 23AB board.
- * Pin numbers are placeholders and will be updated when hardware team
- * provides the final pinmap.
+ * Contains the 23AB_02 V2 pin summary used by services that need board
+ * metadata. Runtime peripheral binding is still handled by devicetree.
  */
 typedef struct {
-    uint32_t led_r_pin;      /**< Red LED GPIO pin */
-    uint32_t led_g_pin;      /**< Green LED GPIO pin */
-    uint32_t led_b_pin;      /**< Blue LED GPIO pin */
+    uint32_t led_din_pin;    /**< Single-wire LED DIN placeholder pin */
     uint32_t imu_scl_pin;    /**< IMU I2C SCL pin */
     uint32_t imu_sda_pin;    /**< IMU I2C SDA pin */
-    uint32_t imu_int_pin;    /**< IMU interrupt pin */
     uint32_t mic_clk_pin;    /**< Microphone PDM clock pin */
     uint32_t mic_data_pin;   /**< Microphone PDM data pin */
+    uint32_t fuel_scl_pin;   /**< Fuel gauge I2C SCL pin */
+    uint32_t fuel_sda_pin;   /**< Fuel gauge I2C SDA pin */
     bool use_rtt_log;        /**< Use RTT for logging (vs UART) */
 } board_config_t;
 

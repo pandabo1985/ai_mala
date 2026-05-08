@@ -24,13 +24,17 @@ target_sources(app PRIVATE
     src/services/motion_service.c
     src/services/audio_service.c
     src/services/export_service.c
-    # BLE services temporarily disabled
-    # src/services/ble_service.c
-    # src/services/ble_status_service.c
-    # src/services/ble_control_service.c
     src/app/app_state_machine.c
     src/app/board_self_test.c
 )
+
+if(CONFIG_BLE_ENABLED)
+    target_sources(app PRIVATE
+        src/services/ble_service.c
+        src/services/ble_status_service.c
+        src/services/ble_control_service.c
+    )
+endif()
 
 # Add include directories
 target_include_directories(app PRIVATE

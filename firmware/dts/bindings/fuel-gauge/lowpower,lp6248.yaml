@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: LP6248 I2C battery fuel gauge.
+
+compatible: "lowpower,lp6248"
+
+include: i2c-device.yaml

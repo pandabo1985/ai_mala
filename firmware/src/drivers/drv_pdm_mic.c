@@ -14,11 +14,6 @@
 #include <zephyr/audio/dmic.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
-
-/* 2 个缓冲块，每块 MIC_SAMPLES_PER_FRAME × sizeof(int16_t) 字节，4 字节对齐 */
-K_MEM_SLAB_DEFINE(mic_slab, (MIC_SAMPLES_PER_FRAME * sizeof(int16_t)), 2, 4);
-
-static const struct device *dmic_dev;
 #endif /* !CONFIG_PDM_MIC_FAKE_MODE */
 
 LOG_MODULE_REGISTER(drv_pdm_mic, LOG_LEVEL_INF);
@@ -28,6 +23,12 @@ LOG_MODULE_REGISTER(drv_pdm_mic, LOG_LEVEL_INF);
 #define MIC_SAMPLES_PER_FRAME   400     /* 50ms at 8kHz */
 #define MIC_BITS_PER_SAMPLE     16
 #define MIC_NUM_BUFFERS         2       /* Double buffering */
+
+#ifndef CONFIG_PDM_MIC_FAKE_MODE
+K_MEM_SLAB_DEFINE(mic_slab, (MIC_SAMPLES_PER_FRAME * sizeof(int16_t)), 2, 4);
+
+static const struct device *dmic_dev;
+#endif /* !CONFIG_PDM_MIC_FAKE_MODE */
 
 /* Driver state */
 static struct {
@@ -85,8 +86,8 @@ static void mic_real_timer_handler(struct k_timer *timer)
         return;
     }
     void *buf = NULL;
-    uint32_t size = 0;
-    if (dmic_read(dmic_dev, 0, &buf, &size, K_NO_WAIT) == 0 && buf != NULL) {
+    size_t size = 0;
+    if (dmic_read(dmic_dev, 0, &buf, &size, 0) == 0 && buf != NULL) {
         memcpy(mic_state.buffers[mic_state.write_idx], buf,
                MIN(size, MIC_SAMPLES_PER_FRAME * 2));
         k_mem_slab_free(&mic_slab, &buf);
@@ -119,7 +120,7 @@ bool mic_init(void)
     LOG_INF("Sample rate: %d Hz, Frame size: %d samples",
             MIC_SAMPLE_RATE_HZ, MIC_SAMPLES_PER_FRAME);
 
-    dmic_dev = DEVICE_DT_GET(DT_NODELABEL(dmic0));
+    dmic_dev = DEVICE_DT_GET(DT_NODELABEL(pdm20));
     if (!device_is_ready(dmic_dev)) {
         LOG_ERR("DMIC device not ready");
         return false;
@@ -160,9 +161,18 @@ bool mic_start(void)
         .mem_slab   = &mic_slab,
     };
     struct dmic_cfg cfg = {
-        .io      = { .pdm_clk_freq = 1000000U },
+        .io = {
+            .min_pdm_clk_freq = 1000000U,
+            .max_pdm_clk_freq = 3500000U,
+            .min_pdm_clk_dc = 40,
+            .max_pdm_clk_dc = 60,
+        },
         .streams = &stream,
-        .channel = { .req_num_streams = 1 },
+        .channel = {
+            .req_num_chan = 1,
+            .req_num_streams = 1,
+            .req_chan_map_lo = dmic_build_channel_map(0, 0, PDM_CHAN_LEFT),
+        },
     };
     if (dmic_configure(dmic_dev, &cfg) != 0) {
         LOG_ERR("DMIC configure failed");

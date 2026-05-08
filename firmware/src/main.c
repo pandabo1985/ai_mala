@@ -16,7 +16,6 @@
 #include "drivers/drv_nfc.h"
 #include "drivers/drv_bmi1720.h"
 #include "drivers/drv_pdm_mic.h"
-#include "drivers/drv_led_strip.h"
 #include "app/board_self_test.h"
 #include "app/app_state_machine.h"
 #include "services/light_service.h"
@@ -38,7 +37,12 @@ static void on_led_control(const led_control_t *control)
 {
     log_info("[MAIN] LED control: R=%d G=%d B=%d Br=%d",
              control->red, control->green, control->blue, control->brightness);
-    /* LED control will be implemented when BLE is re-enabled */
+
+    uint8_t brightness_pct = control->brightness > 100U ? 100U : control->brightness;
+    uint8_t brightness = (uint8_t)(((uint16_t)brightness_pct * 255U) / 100U);
+
+    led_set_rgb(control->red, control->green, control->blue);
+    led_set_brightness(brightness);
 }
 
 /* BLE device command callback */
@@ -69,10 +73,14 @@ static void on_device_cmd(device_cmd_t cmd)
 static void enter_safe_mode(void)
 {
     log_error("[BOOT] Entering safe mode");
+    led_init();
 
     /* Blink red LED to indicate error */
     while (1) {
-        /* Red LED indication will be implemented when LED driver is upgraded */
+        led_set_rgb(255, 0, 0);
+        led_set_brightness(32);
+        k_msleep(500);
+        led_off();
         k_msleep(500);
     }
 }
@@ -202,10 +210,8 @@ int main(void)
     /* Main loop */
     uint32_t last_tick_time = k_uptime_get_32();
     uint32_t last_battery_check = 0;
-    uint32_t last_led_toggle = 0;
     const uint32_t tick_interval_ms = 10;
     const uint32_t battery_check_interval_ms = 60000;  /* Check every 60s */
-    const uint32_t led_toggle_interval_ms = 1000;      /* Toggle every 1s */
 
     while (1) {
         /* Feed watchdog */
@@ -259,12 +265,6 @@ int main(void)
             }
 
             last_battery_check = current_time;
-        }
-
-        /* LED toggle for testing */
-        if (current_time - last_led_toggle >= led_toggle_interval_ms) {
-            led_toggle_for_test();
-            last_led_toggle = current_time;
         }
 
         /* Calculate actual elapsed time */

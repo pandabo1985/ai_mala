@@ -3,17 +3,9 @@
  *
  * 23AB LED Strip Driver Header
  *
- * Hardware Design (from 23AB_02_电路原理图技术指导.md):
- * - LED Driver Chip: U8 (LED driver IC)
- * - Interface: DOUT, DIN (LED strip protocol)
- * - Power: +BAT (battery voltage)
- *
- * Current Implementation: SIMPLIFIED TEST VERSION
- * - Single GPIO control (P1.12/A3)
- * - Basic on/off functionality
- * - Compliance: 40% with hardware design
- *
- * Production TODO: Implement U8 chip driver with DOUT/DIN control
+ * Drives the U8 single-wire DIN interface. The exact LED BOM is still open in
+ * 23AB_02 V2, so the default frame timing targets WS2812/SK6812-compatible
+ * 800 kHz RGB LEDs and the DIN pin remains devicetree-configurable.
  */
 
 #pragma once
@@ -23,16 +15,14 @@
 /**
  * @brief Initialize LED strip driver
  *
- * Current: Configures GPIO P1.12 for basic on/off control
- * Production: Should initialize U8 LED driver chip via DOUT/DIN
+ * Configures the devicetree-selected single-wire DIN GPIO.
  */
 void led_init(void);
 
 /**
  * @brief Set RGB LED color
  *
- * Current: Simple on/off based on any non-zero value
- * Production: Should send RGB data to U8 chip via LED strip protocol
+ * Sends an RGB frame over the single-wire LED protocol.
  *
  * @param r Red component (0-255)
  * @param g Green component (0-255)

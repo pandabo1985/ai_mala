@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
- * CB23 Fuel Gauge Driver — LP6248 Implementation
- * IC: LP6248 @ 0x36, I2C1 bus (P0.20/P0.21)
+ * CB23 Fuel Gauge Driver - LP6248 Implementation
+ * IC: LP6248 @ 0x36, I2C_1 bus (P1.08 SCL / P1.07 SDA)
  */
 #include "drv_fuel_gauge.h"
 #include <zephyr/kernel.h>

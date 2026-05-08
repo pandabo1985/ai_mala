@@ -3,7 +3,7 @@
  *
  * 23AB BMI1720 IMU Driver Header
  *
- * Provides interface to BMI1720 6-axis IMU for gyroscope and tap detection.
+ * Provides a polling interface to the BMI1720 6-axis IMU.
  */
 
 #pragma once
@@ -47,8 +47,8 @@ bool imu_read_gyro(float *gx, float *gy, float *gz);
 /**
  * @brief Check for double tap event
  *
- * Checks if a double tap has been detected by the BMI1720's hardware
- * tap detection feature. This function clears the tap flag after reading.
+ * Checks the BMI1720 tap status by polling. 23AB_02 V2 leaves INT1/INT2
+ * unconnected, so this function must not rely on an interrupt GPIO.
  *
  * @return true if double tap detected, false otherwise
  */

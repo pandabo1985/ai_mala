@@ -10,21 +10,14 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/i2c.h>
 
-/* NU1680 I2C address */
+/* Optional future NU1680 I2C support.
+ *
+ * 23AB_02 V2 routes NU1680 into the power path only; its control/status pins
+ * are not assigned to MCU pins. Keep the register helpers compiled out unless
+ * a later board revision explicitly enables i2c22.
+ */
 #define NU1680_I2C_ADDR 0x61
 
-/* NU1680 register addresses
- * NOTE: These are example values based on typical wireless charging ICs
- * Requires NU1680 datasheet for production use
- *
- * Typical wireless charging IC register map:
- * 0x00: Chip ID / Version
- * 0x01: Status register (charging state, faults)
- * 0x02-0x03: Output voltage (16-bit, LSB first)
- * 0x04-0x05: Output current (16-bit, LSB first)
- * 0x06: Temperature
- * 0x10: Control register
- */
 #define NU1680_REG_CHIP_ID      0x00
 #define NU1680_REG_STATUS       0x01
 #define NU1680_REG_VOUT_LSB     0x02
@@ -41,7 +34,6 @@
 static const struct device *i2c_dev = DEVICE_DT_GET(I2C_NODE);
 #else
 static const struct device *i2c_dev = NULL;
-#warning "I2C22 not available, using fake mode"
 #endif
 
 static bool initialized = false;
@@ -77,8 +69,7 @@ bool wireless_charger_init(void)
     log_info("[WIRELESS] Initializing NU1680 wireless charger");
 
     if (!i2c_dev) {
-        log_warn("[WIRELESS] I2C device not configured");
-        log_warn("[WIRELESS] Using fake mode");
+        log_info("[WIRELESS] NU1680 status bus not connected in 23AB_02 V2");
         initialized = true;
         return true;
     }
@@ -88,7 +79,7 @@ bool wireless_charger_init(void)
         return false;
     }
 
-    /* Try to read chip ID or status register */
+    /* Future board revisions may connect this bus; validate with the NU1680 datasheet first. */
     uint8_t status;
     int ret = nu1680_read_reg(NU1680_REG_CHIP_ID, &status);
     if (ret < 0) {
@@ -122,7 +113,7 @@ wireless_status_t wireless_charger_get_status(void)
         return WIRELESS_STATUS_ERROR;
     }
 
-    /* Parse status register (example logic, update with actual datasheet) */
+    /* Register map must be validated before enabling this path on production hardware. */
     if (status & 0x80) {
         return WIRELESS_STATUS_FOREIGN_OBJECT;
     } else if (status & 0x40) {
@@ -171,9 +162,7 @@ uint16_t wireless_charger_get_power_mw(void)
     uint16_t vout_raw = (vout_msb << 8) | vout_lsb;
     uint16_t iout_raw = (iout_msb << 8) | iout_lsb;
 
-    /* Calculate power (example formula, requires NU1680 datasheet for production)
-     * Scaling factors are typical values for wireless charging ICs
-     */
+    /* Scaling must be validated before enabling this path on production hardware. */
     uint16_t voltage_mv = vout_raw * 2;   /* Example: 2mV per LSB */
     uint16_t current_ma = iout_raw * 1;   /* Example: 1mA per LSB */
 
@@ -193,7 +182,7 @@ int8_t wireless_charger_get_temperature(void)
         return 25;
     }
 
-    /* Convert to Celsius (example formula, update with actual datasheet) */
+    /* Conversion must be validated before enabling this path on production hardware. */
     return (int8_t)temp - 40;  /* Example: offset by 40 */
 }
 

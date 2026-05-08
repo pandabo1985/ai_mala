@@ -12,13 +12,21 @@
         zephyr,sram = &cpuapp_sram;
         zephyr,flash = &cpuapp_rram;
         zephyr,code-partition = &slot0_partition;
-        zephyr,bt-hci = &bt_hci_sdc;
+        zephyr,bt-hci = &bt_hci_controller;
+        zephyr,entropy = &rng_hci;
+        zephyr,led-strip = &rgb_led;
     };
 
     aliases {
-        charger-bat-full = &gpio0;
-        charger-chrg = &gpio0;
-        charger-prog = &gpio0;
+        led-strip = &rgb_led;
+    };
+
+    rgb_led: led-strip {
+        compatible = "cb23,onewire-led";
+        gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>; /* Placeholder P0.xx DIN until PCB pin is locked */
+        chain-length = <1>;
+        color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+        reset-delay-us = <80>;
     };
 
     /* NFC GPIO pins configuration
@@ -36,6 +44,22 @@
 };
 
 &gpiote30 {
+    status = "okay";
+};
+
+&clock {
+    status = "okay";
+};
+
+&psa_rng {
+    status = "disabled";
+};
+
+&bt_hci_sdc {
+    status = "disabled";
+};
+
+&bt_hci_controller {
     status = "okay";
 };
 
@@ -100,10 +124,10 @@
     };
 };
 
-/* I2C22 for wireless charger (NU1680) */
+/* NU1680 control/status pins are not assigned to MCU in 23AB_02 V2. */
 &i2c22 {
     compatible = "nordic,nrf-twim";
-    status = "okay";
+    status = "disabled";
     pinctrl-0 = <&i2c22_default>;
     pinctrl-1 = <&i2c22_sleep>;
     pinctrl-names = "default", "sleep";
@@ -221,9 +245,6 @@
     };
 };
 
-/* NFC peripheral (nfct)
- * Uncomment when NFC support is confirmed
 &nfct {
     status = "okay";
 };
-*/

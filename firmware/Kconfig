@@ -21,3 +21,9 @@ config PDM_MIC_FAKE_MODE
     default y
     help
       Enable fake mode for PDM microphone driver when DMIC hardware is not available
+
+config BLE_ENABLED
+    bool "Enable BLE services"
+    default y
+    help
+      Enable the Bluetooth stack and BLE GATT services used by the firmware

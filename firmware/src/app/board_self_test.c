@@ -27,7 +27,7 @@ bool board_self_test_run(void)
     if (fuel_gauge_init()) {
         log_info("[TEST] fuel gauge pass");
     } else {
-        log_warn("[TEST] fuel gauge not detected (check I2C1 P0.20/P0.21) — non-fatal");
+        log_warn("[TEST] fuel gauge not detected (check I2C_1 P1.08/P1.07) - non-fatal");
         /* 电量计失败不计入 all_pass，型号待确认 */
     }
 

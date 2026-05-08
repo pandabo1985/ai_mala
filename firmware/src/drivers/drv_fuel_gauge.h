@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  * CB23 Fuel Gauge Driver — Interface
- * IC: LP6248 (addr 0x36, I2C1: P0.20/P0.21)
+ * IC: LP6248 (addr 0x36, I2C_1: P1.08 SCL / P1.07 SDA)
  */
 #ifndef DRV_FUEL_GAUGE_H
 #define DRV_FUEL_GAUGE_H

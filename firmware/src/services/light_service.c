@@ -78,11 +78,6 @@ static uint8_t calculate_breath_brightness(void)
 }
 
 /**
-
-    return brightness;
-}
-
-/**
  * @brief Update LED based on current mode
  */
 static void update_led_state(void)

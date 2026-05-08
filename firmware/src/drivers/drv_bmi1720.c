@@ -21,7 +21,6 @@ LOG_MODULE_REGISTER(drv_bmi1720, LOG_LEVEL_INF);
 #define BMI1720_REG_GYR_DATA_X    0x0C
 #define BMI1720_REG_INT_STATUS    0x1D
 #define BMI1720_REG_GYR_CONF      0x42
-#define BMI1720_REG_INT1_IO_CTRL  0x53
 
 /* BMI1720 chip ID value */
 #define BMI1720_CHIP_ID_VALUE     0x1B
@@ -116,15 +115,8 @@ bool imu_init(void)
         return false;
     }
 
-    /* Enable INT1: push-pull output, active high */
-    if (i2c_reg_write_byte(i2c_dev, BMI1720_I2C_ADDR,
-                           BMI1720_REG_INT1_IO_CTRL, 0x0A) != 0) {
-        LOG_ERR("Failed to configure INT1");
-        return false;
-    }
-
     initialized = true;
-    LOG_INF("IMU initialized successfully");
+    LOG_INF("IMU initialized successfully (polling mode)");
     return true;
 #endif
 }
@@ -190,7 +182,7 @@ bool imu_is_double_tap(void)
     fake_double_tap = false;
     return tap;
 #else
-    /* Read interrupt status register */
+    /* INT1/INT2 are NC in 23AB_02 V2. Keep this as a polled status helper. */
     uint8_t status = 0;
     if (i2c_reg_read_byte(i2c_dev, BMI1720_I2C_ADDR,
                           BMI1720_REG_INT_STATUS, &status) != 0) {
