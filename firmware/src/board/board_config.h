@@ -16,7 +16,7 @@
  * metadata. Runtime peripheral binding is still handled by devicetree.
  */
 typedef struct {
-    uint32_t led_din_pin;    /**< Single-wire LED DIN placeholder pin */
+    uint32_t led_din_pin;    /**< Single-wire LED DIN pin number on GPIO port 1 */
     uint32_t imu_scl_pin;    /**< IMU I2C SCL pin */
     uint32_t imu_sda_pin;    /**< IMU I2C SDA pin */
     uint32_t mic_clk_pin;    /**< Microphone PDM clock pin */
