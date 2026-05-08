@@ -27,8 +27,5 @@ firmware/build/
 .worktrees/
 
 # Local analysis artifacts
-task_plan.md
-findings.md
-progress.md
 firmware.zip
 autoresearch-results.tsv
