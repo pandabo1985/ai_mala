@@ -1,40 +1,43 @@
-# 23AB_02 Hardware Analysis Review Findings
+# 23AB_02 Module Implementation Review Findings
 
-Working notes for source-backed review. Keep PDF facts, Markdown claims, confirmed corrections, and unresolved questions here.
+Working notes for per-function implementation review.
 
-## Sources
-- `docs/reference/23AB_02.pdf`
-- `docs/reference/51 - 设计 - 核心IC清单与引脚匹配V2.pdf`
-- `docs/hardware/23AB_02_circuit_analysis.md`
+## Hardware Baseline From `23AB_02_circuit_analysis.md`
+- MCU: nRF54L15 / 54L15.
+- NFC: `NFC1=P1.02`, `NFC2=P1.03`; no external NFC controller.
+- LED: single-wire digital LED DIN, confirmed from `23AB_02.pdf` schematic as `P1.12`.
+- PDM: `MP_CLOCK=P1.06`, `MP_DATA=P2.10`; `P1.06` consumes AIN2.
+- IMU: BMI1720 on I2C_0, `SCL=P2.01`, `SDA=P2.05`; no INT1/INT2.
+- Fuel gauge: LP6248 on I2C_1, `MAX_SCL=P1.08`, `MAX_SDA=P1.07`; no ALRT; `CELL=Battery+`, `VDD=+3V0`.
+- Wireless charger: NU1680 exists, but V2 does not assign NU1680 SCL/SDA to MCU; firmware should not assume controllable I2C/GPIO unless later confirmed.
+- Charger: 4054 exists; `BAT_Full / ~CHRG` is one status net, not known to be connected to MCU.
+- Removed/non-scope items: battery ADC divider, IMU/fuel gauge interrupts, external NFC controller, external Flash/SPI.
 
-## Extracted PDF Facts
-- `23AB_02.pdf`: `pdfinfo` reports 1 page, KiCad/Eeschema PDF, created `2026-04-14 00:31:35 CST`.
-- `51 - 设计 - 核心IC清单与引脚匹配V2.pdf`: `pdfinfo` reports 5 pages, Chromium/pdfcpu PDF, created `2026-04-18 12:09:47 CST`.
-- `23AB_02.pdf` text extraction directly shows U2 `NU1680`, U5 `4054`, U1 `7133`, U3 `54L15`, U4 `BMI1720`, U6 `LP6248`, U7 `MSM261`, and U8 LED-related labels.
-- `23AB_02.pdf` text extraction directly shows MCU/net pairings including `P1.08/CLK16M/EXTREF` with `MAX_SCL`, `P1.07/ASI[1]/AIN3` with `MAX_SDA`, `P2.10/TRACEDATA[3]` with `MP_DATA`, `P1.06/ASO[1]/AIN2` with `MP_CLOCK`, `P1.02/NFC1`, `P1.03/NFC2`, and `P2.01`/`P2.05` near IMU `SCL`/`SDA`.
-- V2 PDF prose extraction confirms: PDM uses MCU-provided clock; `P1.06 -> AIN2`; IMU does not use `INT1/INT2`; LP6248 does not use `ALRT`; `P1.08 -> EXTREF / CLK16M / CK`; `P1.07 -> AIN3`; V2 changes to independent `I2C_0` for IMU and `I2C_1` for LP6248; firmware migration `nRF52840 -> nRF54L15`; LED changes from 3 GPIO/RGB transistor drive to single-bus digital LED with `P0.xx` not final; `AD_Vbat` is canceled; NU1680 has SCL/SDA pins but V2 does not assign them to MCU.
-- V2 PDF table text is incomplete in `pdftotext -layout`; use rendered pages and any repo sidecar extraction to verify exact table cells.
-- Rendered/inspected schematic PNG regions:
-  - U3 left side: net label `LED` is attached to package pin `A3`; the adjacent pin function row is `P1.12/ASI[3]/AIN5`. This conflicts with V2's `LED = P0.xx` pending assignment, and the user confirmed `23AB_02.pdf` schematic is the source of truth.
-  - U8: pin `DIN` goes through `R8 100R` to net label `LED`; U8 `VDD` is `+BAT`, `GND` is grounded, `DOUT` appears unconnected.
-  - U6 LP6248: `CELL` connects to `+BAT`; `VDD` connects to `+3V0`; `SDA/MAX_SDA` and `SCL/MAX_SCL` have 4.7k pullups to `+3V0`; `QSTRT` is tied to GND; `ALRT` is unconnected.
-  - U4 BMI1720: `SDA`/`SCL` have 4.7k pullups to `+3V0`; `INT1` and `INT2` are unconnected; `VDDIO` and `VDD` connect to `+3V0`.
+## Implementation Inventory
+- Board DTS: `firmware/boards/arm/cb23_nrf54l15/cb23_nrf54l15_nrf54l15_cpuapp.dts`
+- Board metadata: `firmware/src/board/board_config.{c,h}`
+- Project config: `firmware/prj.conf`
+- Driver modules: `drv_led_strip`, `drv_bmi1720`, `drv_pdm_mic`, `drv_fuel_gauge`, `drv_charger`, `drv_wireless_charger`, `drv_nfc`
+- Services/app integration: `main.c`, `light_service`, `motion_service`, `audio_service`, BLE services, `board_self_test`
 
-## Markdown Claims Checked
-- Core IC list checked against V2 PDF and schematic: U3 nRF54L15, U4 BMI1720, U7 MSM261, U6 LP6248, U2 NU1680, U5 4054 match; U8 digital LED and U1 7133 are schematic-only supplemental devices.
-- PDM claims checked: V2 and schematic agree on `MP_CLOCK=P1.06` and `MP_DATA=P2.10`; `P1.06` consumes AIN2.
-- IMU claims checked: V2 and schematic agree on `SCL=P2.01`, `SDA=P2.05`, no INT1/INT2 use, and polling.
-- LP6248 claims checked: V2 and schematic agree on `MAX_SCL=P1.08`, `MAX_SDA=P1.07`, no ALRT interrupt, `CELL=Battery+`; schematic additionally shows `VDD`/I2C pullups on `+3V0` and `QSTRT` tied to GND.
-- NFC claims checked: V2 and schematic agree on `NFC1=P1.02`, `NFC2=P1.03`; no external NFC controller is present in the current source set.
-- NU1680 claims checked: schematic has NU1680 SCL/SDA/status/control pins, but V2 does not assign them to MCU; firmware should not assume NU1680 I2C control.
-- 4054 claims checked: schematic shows one status-related net, `BAT_Full`, connected to U5 `CHRG`; it is not a second independent `BAT_Full` pin.
-- LED claims checked: protocol/module change to single-bus digital LED is supported by V2 and schematic; MCU GPIO is resolved to schematic `P1.12` per user confirmation.
+## Findings
+- Board configuration mismatch: DTS `rgb_led.gpios` is still `gpio0 4` with a placeholder comment, while the current hardware baseline says LED DIN is `P1.12` from `23AB_02.pdf`. `board_config.c` also reports `.led_din_pin = 4` as a P0.xx placeholder. Evidence: `cb23_nrf54l15_nrf54l15_cpuapp.dts:24-30`, `board_config.c:13-21`.
+- Board configuration match: IMU I2C_0 maps to SDA `P2.05`, SCL `P2.01`; fuel gauge I2C_1 maps to SDA `P1.07`, SCL `P1.08`; PDM maps CLK `P1.06`, DIN `P2.10`. Evidence: `cb23_nrf54l15_nrf54l15_cpuapp.dts:99-125`, `174-229`.
+- NU1680 hardware assumption mostly respected at DTS level: `i2c22`/`nu1680@61` is present but disabled with a comment that NU1680 control/status pins are not assigned. Evidence: `cb23_nrf54l15_nrf54l15_cpuapp.dts:127-140`.
+- Potential metadata ambiguity: `board_config_t` stores only numeric pin values without port numbers, so P1/P2 pins cannot be represented unambiguously if consumers use this metadata beyond display/logging. Evidence: `board_config.h:18-25`, `board_config.c:14-21`.
+- LED implementation status: `drv_led_strip.c` implements a single-wire WS2812-like bit-banged driver using `DT_CHOSEN(zephyr_led_strip)` and supports GPIO ports 0/1/2, so the driver can technically support P1.12. However, current DTS binds it to P0.04, so hardware behavior is wrong until DTS is corrected. Evidence: `drv_led_strip.c:20-46`, `72-124`, `127-151`; DTS evidence above.
+- IMU implementation status: BMI1720 driver initializes over I2C, verifies chip ID, configures gyro, and reads gyro data by polling. It does not configure INT GPIOs, matching the hardware baseline. Risk: `imu_is_double_tap()` still exposes a polled double-tap helper despite interrupts being NC, so higher layers should not use it as a wake/event path. Evidence: `drv_bmi1720.c:71-121`, `140-193`.
+- PDM implementation status: `drv_pdm_mic.c` uses Zephyr DMIC on `pdm20`; pin mapping comes from DTS and matches `P1.06/P2.10`. It configures one 8 kHz 16-bit mono stream and polls frames via timer. Evidence: `drv_pdm_mic.c:123-188`.
+- Fuel gauge implementation status: LP6248 driver uses I2C bus from `DT_NODELABEL(fuel_gauge)` and address `0x36`, matching the DTS/baseline. It provides SOC, voltage, and charging reads. Risk: register map/conversion constants appear locally defined and still need datasheet/hardware validation; the baseline itself said LP6248 needs a new driver and register details must be confirmed. Evidence: `drv_fuel_gauge.c:12-19`, `29-59`, `63-113`.
+- 4054 charger implementation status: driver recognizes that 23AB_02 V2 does not assign 4054 status pins to MCU and returns initialized without GPIOs. This matches the current hardware baseline. Risk: the optional GPIO path still models separate `bat_full` and `chrg` nodes, while the reviewed schematic has one `BAT_Full / ~CHRG` net, so it should not be enabled without a board revision. Evidence: `drv_charger.c:14-17`, `53-57`, `99-138`.
+- NU1680 wireless implementation status: driver treats NU1680 I2C as optional/future and returns success with no status bus when `i2c22` is disabled. This matches the baseline that NU1680 SCL/SDA are not assigned to MCU. Evidence: `drv_wireless_charger.c:13-18`, `31-37`, `61-75`, `97-126`.
+- NFC implementation status: driver uses Nordic integrated NFC Type 2 Tag/NDEF APIs and does not configure any external NFC controller, matching the baseline. Evidence: `drv_nfc.c:6-11`, `140-178`, `261-299`.
+- Main integration status: startup initializes self-test first, then BLE/fuel gauge/charger/wireless/LED/NFC/IMU/PDM/app, and the main loop polls battery every 60s plus app/light ticks every 10ms. Evidence: `main.c:124-207`, `216-287`.
+- Board self-test status: self-test only gates PDM init as fatal and treats fuel gauge detection as non-fatal. It does not test LED GPIO, IMU I2C, NFC, charger, wireless charger, or BLE. Evidence: `board_self_test.c:12-41`.
+- Light service status: service drives the single LED through `drv_led_strip`, so it depends on fixing DTS to P1.12. It supports breath, RMS resonance, white flash, and fadeout modes. Evidence: `light_service.c:83-163`, `165-224`.
+- Motion/app status: app leaves IDLE only on `motion_get_double_tap()`, which calls `imu_is_double_tap()`. The hardware baseline removed IMU INT1/INT2, and the BMI1720 driver does not configure double-tap detection registers, so the primary app trigger path is not implemented reliably for current hardware. Evidence: `app_state_machine.c:170-183`, `motion_service.c:135-142`, `drv_bmi1720.c:173-193`.
+- Audio service status: audio service uses the PDM driver and provides 10-second recording frame collection, which aligns with the PDM module being present. Evidence: `audio_service.c:89-151`, `154-220`.
+- BLE status/control: BLE advertising, custom battery/IMU status, and LED/device-control GATT services exist. Battery status is updated from the main 60s polling loop; IMU status update API exists but no main-loop producer was found in the inspected path. Evidence: `ble_service.c:77-119`, `ble_status_service.c:96-147`, `ble_control_service.c:100-134`, `main.c:224-259`.
 
-## Confirmed Corrections
-- Applied to `docs/hardware/23AB_02_circuit_analysis.md`: the analysis now explicitly records that LED source conflict is resolved in favor of `23AB_02.pdf`.
-- Applied to `docs/hardware/23AB_02_circuit_analysis.md`: the LED rows in system architecture, MCU summary, LED module analysis, and firmware adaptation table now use `P1.12`.
-- Applied to `docs/hardware/23AB_02_circuit_analysis.md`: LP6248 section now distinguishes `CELL = Battery+` from `VDD`/SDA/SCL pullups on `+3V0`.
-- Applied to `docs/hardware/23AB_02_circuit_analysis.md`: U5 4054 section now treats `BAT_Full / ~CHRG` as one net on the 4054 `CHRG` pin, not two independent status outputs.
-
-## Resolved Questions
-- LED MCU pin source of truth: user confirmed `23AB_02.pdf` schematic is authoritative, so LED DIN is documented as U3 A3 / `P1.12/ASI[3]/AIN5`.
+## Verification
+- Existing `firmware/build` artifacts are stale for this review: generated `.config` still has `CONFIG_PDM_MIC_FAKE_MODE=y` even though `firmware/prj.conf` sets it to `n`, and generated `zephyr.dts` lacks the current `zephyr,led-strip` chosen node. A fresh build is required before relying on build artifacts. Evidence: `firmware/build/firmware/zephyr/.config`, `firmware/build/firmware/zephyr/zephyr.dts`, `firmware/prj.conf:32-35`.
