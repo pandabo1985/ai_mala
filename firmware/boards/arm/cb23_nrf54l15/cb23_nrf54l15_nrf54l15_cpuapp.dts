@@ -189,17 +189,21 @@
         };
     };
 
+    /* I2C22 is disabled in 23AB_02 V2 - NU1680 I2C not connected to MCU.
+     * Using placeholder pins to avoid conflict with I2C_1 (P1.07/P1.08).
+     * If future board revision connects NU1680 I2C, update these pins accordingly.
+     */
     i2c22_default: i2c22_default {
         group1 {
-            psels = <NRF_PSEL(TWIM_SDA, 0, 1)>,
-                    <NRF_PSEL(TWIM_SCL, 1, 8)>;
+            psels = <NRF_PSEL(TWIM_SDA, 0, 2)>,  /* Placeholder: P0.02 */
+                    <NRF_PSEL(TWIM_SCL, 0, 3)>;  /* Placeholder: P0.03 */
         };
     };
 
     i2c22_sleep: i2c22_sleep {
         group1 {
-            psels = <NRF_PSEL(TWIM_SDA, 0, 1)>,
-                    <NRF_PSEL(TWIM_SCL, 1, 8)>;
+            psels = <NRF_PSEL(TWIM_SDA, 0, 2)>,  /* Placeholder: P0.02 */
+                    <NRF_PSEL(TWIM_SCL, 0, 3)>;  /* Placeholder: P0.03 */
             low-power-enable;
         };
     };
