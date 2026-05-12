@@ -357,28 +357,16 @@ class TestHardware:
 2. 联系芯片制造商
 3. 查询分销商网站（Digi-Key, Mouser, Arrow）
 
-**参考文档**: `docs/LP6248_DATASHEET_REQUIREMENTS.md`
+**参考文档**: `docs/LP6248_DATASHEET_REQUIREMENTS.md`  
+**补充**: 文档内已新增“对外确认清单”和“对外沟通模板”，可直接发供应商或硬件同事。
 
 #### 2. 测试用例文档
-**文件**: `docs/test/TEST_CASES.md`
+**文件**: `docs/test/TEST_CASES.md` ✅ 已创建
 
-**内容**:
-```markdown
-# 测试用例
-
-## TC001: LED驱动测试
-- 前置条件: 固件已烧录
-- 测试步骤:
-  1. 上电
-  2. 观察LED
-  3. 发送颜色设置命令
-- 预期结果: LED显示正确颜色
-- 实际结果: 
-- 状态: 
-
-## TC002: IMU通信测试
-...
-```
+**说明**:
+- 已覆盖上电冒烟、烧录、启动日志、LED、IMU、LP6248、PDM、NFC、重启稳定性、功耗测试。
+- 每个用例包含前置条件、步骤、预期结果、证据和结论字段。
+- 可直接作为硬件验证执行清单使用。
 
 #### 3. 硬件测试报告模板
 **文件**: `docs/test/HARDWARE_TEST_REPORT_TEMPLATE.md`
