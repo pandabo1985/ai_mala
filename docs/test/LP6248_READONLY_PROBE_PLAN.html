@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LP6248 只读探测验证方案</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #475569;
+            --border: #e2e8f0;
+            --primary: #2563eb;
+            --warn: #b45309;
+            --ok: #166534;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+        }
+
+        .container {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 40px 20px 64px;
+        }
+
+        .hero,
+        section {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+        }
+
+        h1, h2 {
+            margin-top: 0;
+        }
+
+        h1 {
+            font-size: 30px;
+            margin-bottom: 12px;
+        }
+
+        h2 {
+            font-size: 22px;
+            margin-bottom: 14px;
+            color: var(--primary);
+        }
+
+        p,
+        li {
+            color: var(--text);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .badge-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .note {
+            padding: 14px 16px;
+            border-left: 4px solid var(--warn);
+            background: #fff7ed;
+            color: #7c2d12;
+            border-radius: 8px;
+        }
+
+        .success {
+            padding: 14px 16px;
+            border-left: 4px solid var(--ok);
+            background: #f0fdf4;
+            color: #166534;
+            border-radius: 8px;
+        }
+
+        code,
+        pre {
+            font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+        }
+
+        code {
+            background: #eff6ff;
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        pre {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 10px;
+            overflow-x: auto;
+        }
+
+        ol,
+        ul {
+            padding-left: 20px;
+            margin-bottom: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+
+        th,
+        td {
+            border: 1px solid var(--border);
+            padding: 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f8fafc;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px 14px 40px;
+            }
+
+            .hero,
+            section {
+                padding: 18px;
+            }
+
+            table,
+            thead,
+            tbody,
+            th,
+            td,
+            tr {
+                display: block;
+            }
+
+            th {
+                margin-top: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="hero">
+            <h1>LP6248 只读探测验证方案</h1>
+            <p class="muted">目标是在未确认 LP6248 官方寄存器手册前，以最低风险方式验证它是否可以按 MAX17048 风格读取关键数据，并优先完成电压闭环验证。</p>
+            <div class="badge-row">
+                <span class="badge">方案类型：只读探测</span>
+                <span class="badge">优先验证：VCELL / SOC / VERSION</span>
+                <span class="badge">禁止操作：CONFIG 写入</span>
+            </div>
+        </div>
+
+        <section>
+            <h2>可行性方案</h2>
+            <ul>
+                <li>采用只读探测模式验证 LP6248 是否可按 MAX17048 风格读取，不直接写配置寄存器，先控制风险。</li>
+                <li>优先验证 <code>VCELL</code>、<code>SOC</code>、<code>VERSION</code> 三类寄存器，其中电压最容易和万用表形成闭环。</li>
+                <li>暂时不依据 <code>MODE</code> 推断充电状态，也不写 <code>CONFIG</code>，避免因为寄存器语义不兼容造成副作用。</li>
+                <li>如果 <code>VCELL</code> 原始值换算后与实测电压接近，说明地址、字节序和 LSB 大概率兼容；如果偏差稳定，再回推转换系数。</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>实施内容</h2>
+            <ul>
+                <li>已将 <code>firmware/src/drivers/drv_fuel_gauge.c</code> 改为只读探测模式，并在文件头写明临时策略。</li>
+                <li>在初始化流程中增加 <code>VERSION</code>、<code>VCELL</code>、<code>SOC</code> 原始寄存器探测日志。</li>
+                <li>移除了对 <code>CONFIG</code> 的写入，改为显式打印“跳过写寄存器，等待兼容性确认”。</li>
+                <li>将充电状态读取降级为保守返回 <code>false</code>，避免误用未确认的 <code>MODE</code> 位定义。</li>
+                <li>清理了未使用的写寄存器函数，避免新增编译告警。</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>当前行为</h2>
+            <pre><code>初始化时会输出类似日志：
+
+Probe VERSION[0x08] raw=0x....
+Probe VCELL[0x02] raw=0x.... -&gt; XXXX mV (MAX17048 assumption)
+Probe SOC[0x04] raw=0x.... -&gt; XX% + YY/256% (MAX17048 assumption)
+
+CONFIG write skipped until LP6248 register compatibility is confirmed
+LP6248 fuel gauge initialized on I2C_1 (P1.08/P1.07) in read-only probe mode</code></pre>
+        </section>
+
+        <section>
+            <h2>验证步骤</h2>
+            <ol>
+                <li>烧录当前固件并打开 RTT 日志。</li>
+                <li>记录启动时输出的 <code>VERSION</code>、<code>VCELL</code>、<code>SOC</code> 原始值。</li>
+                <li>用万用表同时测量电池端电压。</li>
+                <li>比较日志中的换算电压和万用表电压。</li>
+                <li>如果两者接近，继续观察 <code>SOC</code> 是否处于合理区间；如果明显不接近，再怀疑地址、字节序或 LSB 系数。</li>
+            </ol>
+        </section>
+
+        <section>
+            <h2>判定标准</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>结论</th>
+                        <th>判定依据</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>高可行</td>
+                        <td>换算电压与万用表误差小于约 <code>50mV ~ 100mV</code>，且 SOC 在 <code>0-100%</code> 范围内。</td>
+                    </tr>
+                    <tr>
+                        <td>部分可行</td>
+                        <td>电压趋势一致但存在固定比例偏差，此时优先调整换算系数。</td>
+                    </tr>
+                    <tr>
+                        <td>不可直接兼容</td>
+                        <td>VCELL 原始值换算后完全不在锂电池合理区间，或 SOC 原始值明显失真。</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>实施状态</h2>
+            <div class="success">
+                已完成代码修改并重新编译通过。当前仍存在链接器既有的 <code>RWX segment</code> 警告，但与这次 fuel gauge 改动无关。
+            </div>
+        </section>
+
+        <section>
+            <h2>下一步</h2>
+            <ol>
+                <li>上板读取 RTT 日志，记录 <code>VCELL raw</code>、换算电压和万用表电压。</li>
+                <li>根据实测结果判断是否需要修改 <code>LP6248_VCELL_LSB_UV</code> 或寄存器解释逻辑。</li>
+                <li>若后续拿到 LP6248 官方数据手册，再恢复正式寄存器语义验证。</li>
+            </ol>
+            <div class="note">
+                当前方案适合快速验证“能不能按 MAX 风格先读通”，不适合拿来确认充电状态位或最终初始化配置值。
+            </div>
+        </section>
+    </div>
+</body>
+</html>
