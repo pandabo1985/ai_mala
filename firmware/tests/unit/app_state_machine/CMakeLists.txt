@@ -10,8 +10,9 @@ target_sources(app PRIVATE
     ../../../src/app/app_state_machine.c
     ../../../src/app/fake_motion_service.c
     ../../../src/services/light_service.c
-    ../../../src/drivers/drv_led_pwm.c
     ../../../src/drivers/drv_log.c
+    src/stub_app_services.c
+    src/stub_led_strip.c
     src/test_app_state_machine.c
 )
 

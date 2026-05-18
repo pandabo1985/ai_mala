@@ -4,7 +4,8 @@
  * 23AB Board Self-Test
  *
  * Provides board bring-up validation and hardware verification.
- * Tests LED, IMU, and microphone initialization on boot.
+ * Probes non-LP6248 modules on boot without permanently changing hardware
+ * state. LP6248 remains a non-fatal probe until its register map is verified.
  */
 
 #pragma once
@@ -15,12 +16,14 @@
  * @brief Run board self-test
  *
  * Performs non-destructive hardware validation:
- * - LED PWM initialization
- * - IMU I2C communication and chip ID verification
+ * - Single-wire LED initialization request
+ * - BMI1720 I2C communication and chip ID read
  * - Microphone PDM initialization
+ * - NFC Type 2 Tag setup
+ * - 4054 and NU1680 driver readiness/fallback state
  *
- * Logs test results for each component. Does not halt on failure
- * to allow debugging of partial hardware configurations.
+ * Logs test results for each component. Boot failure policy is controlled by
+ * CONFIG_BRINGUP_STRICT_BOOT in main.c so bring-up can continue when useful.
  *
  * @return true if all tests pass, false if any test fails
  */

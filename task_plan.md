@@ -16,13 +16,18 @@ Goal: Use `docs/hardware/23AB_02_circuit_analysis.md` as the hardware baseline a
 - Board self-test and app/service integration
 
 ## Phases
-- [in_progress] Establish hardware baseline and implementation inventory
-- [pending] Inspect board configuration and DeviceTree mappings
-- [pending] Inspect each driver/service implementation against the baseline
-- [pending] Run available build/config verification
-- [pending] Produce per-function review report with severity, evidence, and status
-- [pending] Completion audit against the requested deliverable
+- [complete] Establish hardware baseline and implementation inventory
+- [complete] Inspect board configuration and DeviceTree mappings
+- [complete] Inspect each driver/service implementation against the baseline
+- [complete] Run available build/config verification
+- [complete] Produce per-function review report with severity, evidence, and status
+- [complete] Remediate non-LP6248 bring-up blockers approved after review
+- [complete] Add non-LP6248 static readiness gate
+- [complete] Re-run static checks and target pristine build
+- [complete] Completion audit against the requested deliverable
 
 ## Errors Encountered
 | Error | Attempt | Resolution |
 |-------|---------|------------|
+| `planning-with-files` catch-up script path not found | Ran `/Users/panda/.codex/skills/planning-with-files/scripts/session-catchup.py` | Existing `task_plan.md`, `findings.md`, and `progress.md` are present; continued by re-reading them directly. |
+| Zephyr `native_sim` on macOS | Ran app-state native simulator test with Zephyr env | CMake reported `The POSIX architecture only works on Linux`; target-board pristine build remains the primary local verification. |

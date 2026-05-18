@@ -7,6 +7,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/watchdog.h>
 #include <zephyr/sys/reboot.h>
+#include <zephyr/sys/util.h>
 #include "board/board_config.h"
 #include "drivers/drv_log.h"
 #include "drivers/drv_led_strip.h"
@@ -30,6 +31,11 @@
 /* Watchdog device */
 static const struct device *wdt = NULL;
 static int wdt_channel_id = -1;
+
+static bool strict_boot_enabled(void)
+{
+    return IS_ENABLED(CONFIG_BRINGUP_STRICT_BOOT);
+}
 
 #ifdef CONFIG_BLE_ENABLED
 /* BLE LED control callback */
@@ -135,9 +141,13 @@ int main(void)
     /* Run board self-test */
     bool test_passed = board_self_test_run();
     if (!test_passed) {
-        log_error("[BOOT] Self-test failed, entering safe mode");
-        enter_safe_mode();
-        return 1;
+        log_error("[BOOT] Self-test reported bring-up issues");
+        if (strict_boot_enabled()) {
+            log_error("[BOOT] Strict boot enabled, entering safe mode");
+            enter_safe_mode();
+            return 1;
+        }
+        log_warn("[BOOT] Self-test failed, continuing for bring-up");
     }
 
 #ifdef CONFIG_BLE_ENABLED
@@ -175,6 +185,7 @@ int main(void)
 
     /* Initialize LED driver */
     led_init();
+    light_service_init();
 
     /* Initialize NFC */
     if (!nfc_init()) {
@@ -201,10 +212,15 @@ int main(void)
     }
 
     /* Initialize application */
-    if (!app_init()) {
-        log_error("[BOOT] App init failed, rebooting...");
-        k_msleep(1000);
-        sys_reboot(SYS_REBOOT_COLD);
+    bool app_ready = app_init();
+    if (!app_ready) {
+        log_error("[BOOT] App init failed");
+        if (strict_boot_enabled()) {
+            log_error("[BOOT] Strict boot enabled, rebooting...");
+            k_msleep(1000);
+            sys_reboot(SYS_REBOOT_COLD);
+        }
+        log_warn("[BOOT] App init failed, continuing for bring-up without app state machine");
     }
 
     /* Main loop */
@@ -272,7 +288,9 @@ int main(void)
 
         /* Only tick if enough time has passed */
         if (elapsed >= tick_interval_ms) {
-            app_tick_10ms();
+            if (app_ready) {
+                app_tick_10ms();
+            }
             light_service_tick();
             last_tick_time = current_time;
         }

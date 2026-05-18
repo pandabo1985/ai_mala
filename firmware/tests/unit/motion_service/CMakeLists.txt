@@ -5,10 +5,10 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(test_motion_service)
 
-# Add the motion service and BMI270 driver sources
+# Add the motion service and BMI1720 driver sources
 target_sources(app PRIVATE
     ../../../src/services/motion_service.c
-    ../../../src/drivers/drv_bmi270.c
+    ../../../src/drivers/drv_bmi1720.c
     src/test_motion_service.c
 )
 

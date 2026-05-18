@@ -22,6 +22,14 @@ config PDM_MIC_FAKE_MODE
     help
       Enable fake mode for PDM microphone driver when DMIC hardware is not available
 
+config BRINGUP_STRICT_BOOT
+    bool "Stop boot on bring-up self-test or app init failure"
+    default n
+    help
+      Keep this disabled during real-device bring-up so one peripheral failure
+      does not block debugging of the rest of the board. Enable it for strict
+      production-style boot behavior.
+
 config BLE_ENABLED
     bool "Enable BLE services"
     default y

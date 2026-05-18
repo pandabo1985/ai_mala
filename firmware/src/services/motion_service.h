@@ -4,7 +4,7 @@
  * 23AB Motion Service Header
  *
  * Manages motion detection including rotation angle integration and
- * reverse rotation detection using BMI270 gyroscope data.
+ * reverse rotation detection using BMI1720 gyroscope data.
  */
 
 #pragma once
@@ -15,7 +15,7 @@
 /**
  * @brief Initialize motion service
  *
- * Initializes the BMI270 IMU and motion tracking state.
+ * Initializes the BMI1720 IMU and motion tracking state.
  * Must be called before any other motion service functions.
  *
  * @return true if initialization successful, false otherwise

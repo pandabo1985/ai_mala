@@ -7,11 +7,20 @@
 #include <zephyr/ztest.h>
 #include "motion_service.h"
 
-/* Fake IMU control functions (defined in drv_bmi270.c) */
+/* Fake IMU control functions (defined in drv_bmi1720.c) */
 extern void fake_imu_set_gyro(float gx, float gy, float gz);
 extern void fake_imu_set_gyro_z(float gz);
 extern void fake_imu_set_double_tap(bool tap);
 extern void fake_imu_reset(void);
+
+static void complete_gyro_calibration(void)
+{
+    fake_imu_set_gyro_z(0.0f);
+    for (int i = 0; i < 100; i++) {
+        motion_service_update();
+    }
+    motion_reset_angle();
+}
 
 /* Test setup and teardown */
 static void motion_service_setup(void *fixture)
@@ -20,7 +29,7 @@ static void motion_service_setup(void *fixture)
 
     fake_imu_reset();
     zassert_true(motion_service_init(), "Motion service init failed");
-    motion_reset_angle();
+    complete_gyro_calibration();
 }
 
 static void motion_service_teardown(void *fixture)
