@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>23AB_02 小白学习与调试指南</title>
+    <style>
+        :root {
+            --bg: #f7f0df;
+            --ink: #18252d;
+            --muted: #657074;
+            --paper: #fffdf7;
+            --card: rgba(255, 253, 247, 0.92);
+            --line: rgba(24, 37, 45, 0.14);
+            --orange: #e77b1f;
+            --orange-soft: rgba(231, 123, 31, 0.13);
+            --blue: #1266c3;
+            --blue-soft: rgba(18, 102, 195, 0.12);
+            --green: #14895f;
+            --green-soft: rgba(20, 137, 95, 0.13);
+            --red: #b64236;
+            --red-soft: rgba(182, 66, 54, 0.13);
+            --charcoal: #17232a;
+            --shadow: 0 26px 72px rgba(42, 55, 66, 0.16);
+            --radius-xl: 30px;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            --serif: "Iowan Old Style", "Palatino Linotype", "Noto Serif CJK SC", Georgia, serif;
+            --mono: "SFMono-Regular", "Menlo", "Monaco", "Consolas", "Liberation Mono", monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            font-family: var(--sans);
+            background:
+                radial-gradient(circle at 10% 8%, rgba(231, 123, 31, 0.20), transparent 25%),
+                radial-gradient(circle at 88% 18%, rgba(18, 102, 195, 0.16), transparent 22%),
+                linear-gradient(180deg, #fbf5e8 0%, var(--bg) 45%, #efe3cd 100%);
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.32;
+            background-image:
+                linear-gradient(90deg, rgba(24, 37, 45, 0.06) 1px, transparent 1px),
+                linear-gradient(rgba(24, 37, 45, 0.06) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(180deg, black, transparent 85%);
+        }
+
+        a {
+            color: var(--blue);
+        }
+
+        .shell {
+            width: min(1540px, calc(100vw - 32px));
+            margin: 22px auto 56px;
+            display: grid;
+            grid-template-columns: 310px minmax(0, 1fr);
+            gap: 24px;
+        }
+
+        .sidebar {
+            position: sticky;
+            top: 22px;
+            align-self: start;
+            min-height: calc(100vh - 44px);
+            padding: 24px;
+            border: 1px solid rgba(255, 253, 247, 0.42);
+            border-radius: var(--radius-xl);
+            color: #fffdf7;
+            background:
+                linear-gradient(160deg, rgba(23, 35, 42, 0.95), rgba(32, 47, 51, 0.91)),
+                repeating-linear-gradient(45deg, transparent 0 16px, rgba(255, 253, 247, 0.05) 16px 18px);
+            box-shadow: var(--shadow);
+        }
+
+        .sidebar h2 {
+            margin: 0 0 8px;
+            color: #f8c067;
+            font: 900 1rem/1.2 var(--sans);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .sidebar p {
+            margin: 0 0 18px;
+            color: rgba(255, 253, 247, 0.76);
+            line-height: 1.7;
+        }
+
+        .toc {
+            list-style: none;
+            padding: 0;
+            margin: 18px 0 0;
+        }
+
+        .toc a {
+            display: block;
+            margin: 8px 0;
+            padding: 10px 12px;
+            border: 1px solid transparent;
+            border-radius: 14px;
+            color: #fffdf7;
+            text-decoration: none;
+            transition: 0.18s ease;
+        }
+
+        .toc a:hover,
+        .toc a:focus-visible {
+            color: #f8c067;
+            border-color: rgba(248, 192, 103, 0.38);
+            background: rgba(248, 192, 103, 0.10);
+            transform: translateX(3px);
+        }
+
+        .content {
+            min-width: 0;
+        }
+
+        .hero,
+        section {
+            border: 1px solid rgba(255, 253, 247, 0.72);
+            border-radius: var(--radius-xl);
+            background: var(--card);
+            box-shadow: var(--shadow);
+        }
+
+        .hero {
+            position: relative;
+            overflow: hidden;
+            padding: 46px;
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            right: -90px;
+            top: -110px;
+            width: 360px;
+            height: 360px;
+            border-radius: 50%;
+            background:
+                linear-gradient(140deg, rgba(231, 123, 31, 0.52), rgba(20, 137, 95, 0.16)),
+                repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.26) 0 2px, transparent 2px 16px);
+            opacity: 0.75;
+        }
+
+        .eyebrow {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            color: #6d3b06;
+            background: var(--orange-soft);
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .eyebrow::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: var(--green);
+            box-shadow: 0 0 0 6px var(--green-soft);
+        }
+
+        h1 {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0;
+            font: 950 clamp(2.6rem, 6.5vw, 6.2rem)/0.93 var(--serif);
+            letter-spacing: -0.065em;
+            color: #16242c;
+        }
+
+        .lead {
+            position: relative;
+            z-index: 1;
+            max-width: 860px;
+            margin: 24px 0 0;
+            color: var(--muted);
+            font-size: 1.1rem;
+            line-height: 1.85;
+        }
+
+        .hero-grid,
+        .grid,
+        .two-col,
+        .three-col,
+        .module-grid,
+        .roadmap,
+        .qa-grid {
+            display: grid;
+            gap: 16px;
+        }
+
+        .hero-grid {
+            position: relative;
+            z-index: 1;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            margin-top: 34px;
+        }
+
+        .metric,
+        .card,
+        .step,
+        .module,
+        .term,
+        .task {
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: rgba(255, 255, 255, 0.58);
+        }
+
+        .metric {
+            padding: 18px;
+        }
+
+        .metric b {
+            display: block;
+            margin-bottom: 6px;
+            font: 950 1.7rem/1 var(--serif);
+            color: #14232b;
+        }
+
+        .metric span {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        section {
+            margin-top: 24px;
+            padding: 34px;
+        }
+
+        section h2 {
+            margin: 0 0 18px;
+            font: 950 2.15rem/1.08 var(--serif);
+            letter-spacing: -0.04em;
+        }
+
+        h3 {
+            margin: 0 0 10px;
+            font-size: 1.14rem;
+        }
+
+        p {
+            line-height: 1.78;
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .two-col {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .three-col {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .card,
+        .step,
+        .module,
+        .term,
+        .task {
+            padding: 21px;
+        }
+
+        .tag {
+            display: inline-block;
+            margin-bottom: 12px;
+            padding: 5px 9px;
+            border-radius: 999px;
+            color: var(--blue);
+            background: var(--blue-soft);
+            font: 900 0.78rem/1 var(--sans);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .tag.orange {
+            color: #7b470d;
+            background: var(--orange-soft);
+        }
+
+        .tag.green {
+            color: #0e6646;
+            background: var(--green-soft);
+        }
+
+        .tag.red {
+            color: #873126;
+            background: var(--red-soft);
+        }
+
+        .map {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr 1fr;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .map-box {
+            padding: 16px;
+            border-radius: 18px;
+            color: #fffdf7;
+            background: linear-gradient(150deg, #1a2a32, #263b3a);
+            min-height: 118px;
+        }
+
+        .map-box b {
+            display: block;
+            margin-bottom: 8px;
+            color: #f8c067;
+        }
+
+        .arrow {
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-weight: 900;
+            letter-spacing: 0.08em;
+        }
+
+        code,
+        pre {
+            font-family: var(--mono);
+        }
+
+        code {
+            padding: 2px 6px;
+            border-radius: 8px;
+            background: rgba(24, 37, 45, 0.08);
+        }
+
+        pre {
+            overflow-x: auto;
+            margin: 14px 0 0;
+            padding: 18px;
+            border-radius: 18px;
+            color: #fff9e8;
+            background: #142129;
+            box-shadow: inset 0 0 0 1px rgba(255, 253, 247, 0.12);
+            line-height: 1.58;
+        }
+
+        .note {
+            margin: 16px 0 0;
+            padding: 16px 18px;
+            border-left: 5px solid var(--orange);
+            border-radius: 16px;
+            color: #5b390f;
+            background: var(--orange-soft);
+            line-height: 1.75;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 16px;
+            border-collapse: collapse;
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.58);
+        }
+
+        th,
+        td {
+            padding: 13px 14px;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+            vertical-align: top;
+            line-height: 1.58;
+        }
+
+        th {
+            color: #26353c;
+            background: rgba(231, 123, 31, 0.14);
+            font-weight: 950;
+        }
+
+        tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .roadmap {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .step {
+            position: relative;
+            padding-top: 62px;
+        }
+
+        .step::before {
+            content: attr(data-day);
+            position: absolute;
+            left: 20px;
+            top: 18px;
+            display: inline-grid;
+            place-items: center;
+            min-width: 72px;
+            height: 30px;
+            border-radius: 999px;
+            color: #fffdf7;
+            background: var(--charcoal);
+            font-weight: 950;
+        }
+
+        .module-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .module {
+            border-left: 6px solid var(--blue);
+        }
+
+        .module.green {
+            border-left-color: var(--green);
+        }
+
+        .module.orange {
+            border-left-color: var(--orange);
+        }
+
+        .module.red {
+            border-left-color: var(--red);
+        }
+
+        .list {
+            margin: 10px 0 0;
+            padding-left: 19px;
+            line-height: 1.78;
+        }
+
+        .task {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin-top: 3px;
+            accent-color: var(--green);
+        }
+
+        .qa-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .term b {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--blue);
+        }
+
+        .printbar {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            z-index: 10;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .progress,
+        button {
+            border-radius: 999px;
+            font-weight: 950;
+        }
+
+        .progress {
+            min-width: 128px;
+            padding: 11px 14px;
+            border: 1px solid rgba(255, 253, 247, 0.28);
+            color: #fffdf7;
+            background: rgba(23, 35, 42, 0.88);
+            text-align: center;
+        }
+
+        button {
+            border: 0;
+            padding: 12px 16px;
+            color: #fffdf7;
+            background: var(--charcoal);
+            box-shadow: 0 16px 34px rgba(23, 35, 42, 0.28);
+            cursor: pointer;
+        }
+
+        @media (max-width: 1120px) {
+            .shell {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: relative;
+                top: auto;
+                min-height: auto;
+            }
+
+            .hero-grid,
+            .grid,
+            .two-col,
+            .three-col,
+            .module-grid,
+            .roadmap,
+            .qa-grid,
+            .map {
+                grid-template-columns: 1fr;
+            }
+
+            .arrow {
+                display: none;
+            }
+        }
+
+        @media print {
+            body {
+                background: #fff;
+            }
+
+            body::before,
+            .sidebar,
+            .printbar {
+                display: none;
+            }
+
+            .shell {
+                width: auto;
+                margin: 0;
+                display: block;
+            }
+
+            .hero,
+            section {
+                box-shadow: none;
+                border-color: #cfcfcf;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <aside class="sidebar">
+            <h2>Beginner Guide</h2>
+            <p>给第一次接触 23AB_02 固件的新同学：先知道它是什么，再知道从哪里看，最后知道坏了怎么查。</p>
+            <ol class="toc">
+                <li><a href="#start">先看这一屏</a></li>
+                <li><a href="#mental-model">项目心智模型</a></li>
+                <li><a href="#file-map">目录地图</a></li>
+                <li><a href="#learning-path">四步学习路线</a></li>
+                <li><a href="#commands">常用命令</a></li>
+                <li><a href="#debug">调试方法</a></li>
+                <li><a href="#modules">模块怎么学</a></li>
+                <li><a href="#troubleshooting">故障速查</a></li>
+                <li><a href="#terms">术语表</a></li>
+                <li><a href="#practice">练习清单</a></li>
+            </ol>
+        </aside>
+
+        <main class="content">
+            <header class="hero" id="start">
+                <div class="eyebrow">23AB_02 learning map</div>
+                <h1>小白也能读懂的固件学习与调试指南</h1>
+                <p class="lead">
+                    这个仓库是 ARCH BEAD / 23AB_02 的 Zephyr 固件工程，目标硬件是 Nordic nRF54L15。你可以把它理解成一块小设备的大脑：它负责点亮单线 LED、读取 BMI1720 运动数据、采集 PDM 麦克风、通过 BLE 和手机通信、通过 NFC 被手机贴靠读取，同时记录电池和充电相关状态。
+                </p>
+                <div class="hero-grid">
+                    <div class="metric"><b>入口</b><span><a href="../../firmware/src/main.c">firmware/src/main.c</a></span></div>
+                    <div class="metric"><b>板子</b><span>cb23_nrf54l15 / nRF54L15</span></div>
+                    <div class="metric"><b>日志</b><span>RTT，不使用 UART console</span></div>
+                    <div class="metric"><b>目标</b><span>能编译、能刷机、能看日志、能分模块定位问题</span></div>
+                </div>
+            </header>
+
+            <section id="mental-model">
+                <h2>项目心智模型</h2>
+                <div class="grid">
+                    <article class="card">
+                        <span class="tag orange">第一件事</span>
+                        <h3>这是嵌入式固件，不是普通 App</h3>
+                        <p>普通 App 主要和操作系统 API 打交道；这个项目还要和真实引脚、电源、I2C、PDM、NFC 天线、BLE 射频打交道。所以调试时要同时看代码、日志和硬件现象。</p>
+                    </article>
+                    <article class="card">
+                        <span class="tag green">第二件事</span>
+                        <h3>Zephyr 负责底座</h3>
+                        <p>Zephyr 提供线程、驱动框架、设备树、Kconfig、日志和 Bluetooth/NFC 能力。本项目在 Zephyr 上写自己的 board、drivers、services 和 app。</p>
+                    </article>
+                    <article class="card">
+                        <span class="tag">第三件事</span>
+                        <h3>调试从日志开始</h3>
+                        <p>本板 UART console 禁用，因为 P1.12 用作 LED DIN。你主要通过 JLinkRTTViewer 看 `[BOOT]`、`[TEST]`、`[BLE]`、`[APP]` 等日志。</p>
+                    </article>
+                </div>
+
+                <div class="map">
+                    <div class="map-box"><b>硬件世界</b>nRF54L15、BMI1720、MSM261、LP6248、LED、NFC、4054、NU1680。</div>
+                    <div class="arrow">配置连接</div>
+                    <div class="map-box"><b>DeviceTree / Kconfig</b>DTS 描述引脚和外设，Kconfig/prj.conf 控制功能是否打开。</div>
+                    <div class="arrow">生成编译信息</div>
+                    <div class="map-box"><b>驱动和服务</b>drivers 直接碰硬件，services 把硬件封装成业务能力。</div>
+                    <div class="arrow">驱动应用</div>
+                    <div class="map-box"><b>应用状态机</b>IDLE、CONFIRM、RECORDING、FINISHING、EXPORT。</div>
+                </div>
+            </section>
+
+            <section id="file-map">
+                <h2>目录地图</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>路径</th>
+                            <th>你应该怎么理解</th>
+                            <th>新手先看什么</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><a href="../../firmware/src/main.c">firmware/src/main.c</a></td>
+                            <td>程序入口。负责启动、初始化模块、跑 board self-test、启动 BLE/NFC/IMU/PDM/app，然后进入主循环。</td>
+                            <td>搜索 `int main`，按顺序读每个 init。</td>
+                        </tr>
+                        <tr>
+                            <td><a href="../../firmware/boards/arm/cb23_nrf54l15/cb23_nrf54l15_nrf54l15_cpuapp.dts">firmware/boards/.../*.dts</a></td>
+                            <td>硬件说明书给 Zephyr 看的版本。这里定义 LED 在 P1.12、IMU 在 I2C_0、PDM 引脚、NFC 开启等。</td>
+                            <td>先看 `chosen`、`rgb_led`、`i2c20`、`i2c21`、`pdm20`、`nfct`。</td>
+                        </tr>
+                        <tr>
+                            <td><a href="../../firmware/prj.conf">firmware/prj.conf</a></td>
+                            <td>项目功能开关。比如 BLE、NFC、I2C、PDM、日志是否启用。</td>
+                            <td>看 `CONFIG_BLE_ENABLED`、`CONFIG_NFC_T2T_NRFXLIB`、`CONFIG_LOG`。</td>
+                        </tr>
+                        <tr>
+                            <td><a href="../../firmware/src/drivers/">firmware/src/drivers/</a></td>
+                            <td>低层驱动。直接操作 I2C、PDM、GPIO、NFC 等硬件接口。</td>
+                            <td>先看 `drv_bmi1720.c`、`drv_led_strip.c`、`drv_pdm_mic.c`。</td>
+                        </tr>
+                        <tr>
+                            <td><a href="../../firmware/src/services/">firmware/src/services/</a></td>
+                            <td>服务层。把底层驱动变成“蓝牙服务”“灯效服务”“运动服务”“录音服务”。</td>
+                            <td>先看 `motion_service.c`、`audio_service.c`、`ble_service.c`。</td>
+                        </tr>
+                        <tr>
+                            <td><a href="../../firmware/src/app/">firmware/src/app/</a></td>
+                            <td>业务逻辑。board self-test 和 app 状态机在这里。</td>
+                            <td>看 `board_self_test.c` 和 `app_state_machine.c`。</td>
+                        </tr>
+                        <tr>
+                            <td><a href="../../firmware/tests/">firmware/tests/</a></td>
+                            <td>测试。static 是无需硬件的检查；unit 是 native_sim 单测；hil 是真机测试说明。</td>
+                            <td>先跑 static checks，native_sim 需要 Linux。</td>
+                        </tr>
+                        <tr>
+                            <td><a href="../功能完成情况Review_2026-05-18.md">docs/功能完成情况Review_2026-05-18.md</a></td>
+                            <td>当前功能完成度和联调边界说明。</td>
+                            <td>看“总体结论”和“模块状态”。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="learning-path">
+                <h2>四步学习路线</h2>
+                <div class="roadmap">
+                    <article class="step" data-day="Step 1">
+                        <h3>先跑起来</h3>
+                        <p>不要一上来就深挖驱动。先确认你能构建、能刷机、能看到 RTT 日志。</p>
+                        <ul class="list">
+                            <li>读 `firmware/README.md`。</li>
+                            <li>运行 `./build.sh --pristine`。</li>
+                            <li>刷机并打开 RTT。</li>
+                        </ul>
+                    </article>
+                    <article class="step" data-day="Step 2">
+                        <h3>看懂启动</h3>
+                        <p>从 `main.c` 顺序读，理解每个模块为什么初始化，失败后会怎样。</p>
+                        <ul class="list">
+                            <li>`board_init()`。</li>
+                            <li>`board_self_test_run()`。</li>
+                            <li>BLE/NFC/IMU/PDM/app init。</li>
+                        </ul>
+                    </article>
+                    <article class="step" data-day="Step 3">
+                        <h3>拆模块学习</h3>
+                        <p>一次只学一个模块。先看 DTS 引脚，再看 driver，再看 service，最后看日志。</p>
+                        <ul class="list">
+                            <li>LED：P1.12 和 `drv_led_strip`。</li>
+                            <li>IMU：I2C_0 和 `drv_bmi1720`。</li>
+                            <li>PDM：P1.06/P2.10 和 audio service。</li>
+                        </ul>
+                    </article>
+                    <article class="step" data-day="Step 4">
+                        <h3>改一处，验一处</h3>
+                        <p>每次修改都要能说清楚：我改了哪个模块、期望日志是什么、用什么命令验证。</p>
+                        <ul class="list">
+                            <li>先跑 static checks。</li>
+                            <li>再 pristine build。</li>
+                            <li>最后上板看 RTT。</li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+
+            <section id="commands">
+                <h2>常用命令</h2>
+                <div class="two-col">
+                    <article class="card">
+                        <span class="tag green">日常验证</span>
+                        <h3>先用这一组</h3>
+                        <pre><code># 查看当前代码状态
+git status --short
+
+# 静态检查
+python3 firmware/tests/static/test_non_lp6248_bringup_readiness.py
+python3 firmware/tests/static/test_23ab_pinmap.py
+python3 firmware/tests/static/test_23ab_docs_consistency.py
+
+# 完整重新编译
+./build.sh --pristine</code></pre>
+                    </article>
+                    <article class="card">
+                        <span class="tag orange">刷机和日志</span>
+                        <h3>真机调试常用</h3>
+                        <pre><code># 刷机，优先使用当前 build
+west flash -d build
+
+# 如果工具只识别应用 build
+west flash -d build/firmware
+
+# 打开 RTT 日志
+JLinkRTTViewer
+# 或
+JLinkRTTClient</code></pre>
+                    </article>
+                </div>
+                <p class="note">
+                    如果你在 macOS 上跑 `native_sim` 单测遇到 `The POSIX architecture only works on Linux`，这是 Zephyr 平台限制，不是你的代码一定坏了。需要 Linux、CI 或 Linux VM/container 来跑 host unit tests。
+                </p>
+            </section>
+
+            <section id="debug">
+                <h2>调试方法</h2>
+                <div class="three-col">
+                    <article class="card">
+                        <span class="tag">方法 1</span>
+                        <h3>从日志定位阶段</h3>
+                        <p>先看日志前缀。`[BOOT]` 是启动，`[TEST]` 是自检，`[BLE]` 是蓝牙，`[APP]` 是状态机，`[MAIN]` 是主循环周期日志。</p>
+                    </article>
+                    <article class="card">
+                        <span class="tag green">方法 2</span>
+                        <h3>从硬件链路定位</h3>
+                        <p>硬件问题要顺着链路查：供电是否正常，DTS 引脚是否对，外设地址是否对，驱动 init 是否成功，服务层是否使用。</p>
+                    </article>
+                    <article class="card">
+                        <span class="tag orange">方法 3</span>
+                        <h3>从最小现象开始</h3>
+                        <p>LED 不亮时，先不要怀疑 app 状态机。先确认 P1.12、LED 供电、`led_init()` 日志、BLE 写 LED 是否有效。</p>
+                    </article>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>你看到的日志</th>
+                            <th>说明</th>
+                            <th>下一步</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>`[BOOT] 23AB firmware start`</td>
+                            <td>程序已经进入固件，RTT 可用。</td>
+                            <td>继续看 self-test 是否完整。</td>
+                        </tr>
+                        <tr>
+                            <td>`[TEST] imu chip id: 0x..`</td>
+                            <td>IMU I2C 至少能读到芯片 ID。</td>
+                            <td>再验证 gyro 数据和旋转状态机。</td>
+                        </tr>
+                        <tr>
+                            <td>`fuel gauge not detected ... non-fatal`</td>
+                            <td>LP6248 没读到，但本轮非 LP6248 联调不阻塞。</td>
+                            <td>记录电池电压和 I2C_1 现象，等数据手册确认。</td>
+                        </tr>
+                        <tr>
+                            <td>`[BLE] Advertising started`</td>
+                            <td>蓝牙广播已开始。</td>
+                            <td>用 nRF Connect 搜 `ARCH_BEAD`。</td>
+                        </tr>
+                        <tr>
+                            <td>`[APP] State transition: 0 -> 1`</td>
+                            <td>app 从 IDLE 进入 CONFIRM_WINDOW。</td>
+                            <td>继续旋转 45 度以上，观察是否进入 RECORDING。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="modules">
+                <h2>模块怎么学</h2>
+                <div class="module-grid">
+                    <article class="module green">
+                        <span class="tag green">LED</span>
+                        <h3>单线 RGB LED</h3>
+                        <p>硬件在 P1.12，DTS 节点是 `rgb_led`，驱动是 `drv_led_strip.c`，灯效服务是 `light_service.c`。</p>
+                        <ul class="list">
+                            <li>先读 DTS 的 `rgb_led`。</li>
+                            <li>再读 `led_init()`、`led_set_rgb()`、`led_set_brightness()`。</li>
+                            <li>调试时用 BLE 写 `FFE1` 控制颜色。</li>
+                        </ul>
+                    </article>
+                    <article class="module">
+                        <span class="tag">IMU</span>
+                        <h3>BMI1720 运动传感器</h3>
+                        <p>硬件在 I2C_0，地址 `0x68`，SCL 是 P2.01，SDA 是 P2.05。motion service 会做 100 个样本的 gyro bias calibration。</p>
+                        <ul class="list">
+                            <li>先确认 chip id 是否读到 `0x1B`。</li>
+                            <li>静止一会儿再测试旋转。</li>
+                            <li>double tap 是重点风险，因为 INT 脚未接。</li>
+                        </ul>
+                    </article>
+                    <article class="module orange">
+                        <span class="tag orange">PDM</span>
+                        <h3>MSM261 麦克风</h3>
+                        <p>PDM clock 是 P1.06，data 是 P2.10。`drv_pdm_mic` 负责底层，`audio_service` 负责录音过程。</p>
+                        <ul class="list">
+                            <li>先看 self-test 的 `mic pass`。</li>
+                            <li>进入 recording 后看 `Starting audio recording`。</li>
+                            <li>用固定声音测试 RMS LED 响应。</li>
+                        </ul>
+                    </article>
+                    <article class="module green">
+                        <span class="tag green">BLE</span>
+                        <h3>手机连接与 GATT</h3>
+                        <p>设备名是 `ARCH_BEAD`。`ble_service` 管广播和连接，`ble_status_service` 管状态，`ble_control_service` 管 LED 和设备命令。</p>
+                        <ul class="list">
+                            <li>先扫描 `ARCH_BEAD`。</li>
+                            <li>写 LED characteristic `FFE1`，4 字节 `[R,G,B,Brightness]`。</li>
+                            <li>写 command characteristic `FFE2` 的 `01` 可测试 reboot。</li>
+                        </ul>
+                    </article>
+                    <article class="module">
+                        <span class="tag">NFC</span>
+                        <h3>手机贴靠读取</h3>
+                        <p>NFC 使用 nRF54L15 内置 NFCT，天线脚是 P1.02/P1.03。固件通过 T2T/NDEF 发布设备信息。</p>
+                        <ul class="list">
+                            <li>启动期确认 `nfc pass`。</li>
+                            <li>手机贴靠天线区域。</li>
+                            <li>失败时先换贴靠角度和手机型号，再查硬件。</li>
+                        </ul>
+                    </article>
+                    <article class="module red">
+                        <span class="tag red">Power</span>
+                        <h3>LP6248、4054、NU1680</h3>
+                        <p>这几个模块最容易混淆：LP6248 需要数据手册确认，4054 当前无可靠 MCU 状态脚，NU1680 当前 I2C disabled。</p>
+                        <ul class="list">
+                            <li>LP6248 warning 不阻塞非 LP6248 联调。</li>
+                            <li>4054 充电状态以硬件测量为准。</li>
+                            <li>NU1680 无线充状态以电源链路测量为准。</li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+
+            <section id="troubleshooting">
+                <h2>故障速查</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>问题</th>
+                            <th>先别急着改代码，先查这些</th>
+                            <th>最可能看的文件</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>编译提示找不到 board</td>
+                            <td>确认 `BOARD_ROOT`，确认使用 `./build.sh`，确认 board 名是 `cb23_nrf54l15/nrf54l15/cpuapp`。</td>
+                            <td>`build.sh`、`firmware/boards/arm/cb23_nrf54l15/board.yml`</td>
+                        </tr>
+                        <tr>
+                            <td>刷机失败</td>
+                            <td>查 SWD 线、GND、供电、J-Link 能否识别芯片，确认 build 已生成。</td>
+                            <td>`build/` 输出目录，J-Link 日志</td>
+                        </tr>
+                        <tr>
+                            <td>RTT 没日志</td>
+                            <td>确认固件是否运行，确认 RTT viewer 连接目标，确认没有启用 UART console。</td>
+                            <td>`board_config.c`、`prj.conf`</td>
+                        </tr>
+                        <tr>
+                            <td>BLE 搜不到</td>
+                            <td>看是否有 `[BLE] Advertising started`，确认 `CONFIG_BLE_ENABLED=y`，手机靠近并刷新扫描。</td>
+                            <td>`ble_service.c`、`prj.conf`</td>
+                        </tr>
+                        <tr>
+                            <td>LED 不亮</td>
+                            <td>确认 P1.12、电源、LED 方向、`led init issued` 日志，尝试 BLE 写 `FFE1`。</td>
+                            <td>`drv_led_strip.c`、DTS 的 `rgb_led`</td>
+                        </tr>
+                        <tr>
+                            <td>IMU chip id 失败</td>
+                            <td>确认 I2C_0 引脚、地址 `0x68`、上拉、电源、焊接，必要时用逻辑分析仪抓 I2C。</td>
+                            <td>`drv_bmi1720.c`、DTS 的 `i2c20`</td>
+                        </tr>
+                        <tr>
+                            <td>PDM 没声音</td>
+                            <td>确认 `mic pass`、P1.06 clock、P2.10 data、麦克风供电，进入 recording 后再测。</td>
+                            <td>`drv_pdm_mic.c`、`audio_service.c`</td>
+                        </tr>
+                        <tr>
+                            <td>app 状态不动</td>
+                            <td>看 double tap 是否触发，确认 100 样本校准后再旋转，查看 `[APP] State transition`。</td>
+                            <td>`motion_service.c`、`app_state_machine.c`</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="terms">
+                <h2>术语表</h2>
+                <div class="qa-grid">
+                    <article class="term">
+                        <b>DTS / DeviceTree</b>
+                        <p>告诉 Zephyr 硬件长什么样，例如哪个 GPIO 接 LED，哪个 I2C 接 IMU。很多硬件问题先从 DTS 查。</p>
+                    </article>
+                    <article class="term">
+                        <b>Kconfig / prj.conf</b>
+                        <p>功能开关系统。`prj.conf` 是项目配置，决定 BLE、NFC、I2C、PDM、日志等是否启用。</p>
+                    </article>
+                    <article class="term">
+                        <b>RTT</b>
+                        <p>SEGGER 的调试日志通道，不占 UART 引脚。本项目主要靠 RTT 看运行日志。</p>
+                    </article>
+                    <article class="term">
+                        <b>driver</b>
+                        <p>直接和硬件通信的代码，例如读 I2C 寄存器、发 LED 单线波形、启动 PDM。</p>
+                    </article>
+                    <article class="term">
+                        <b>service</b>
+                        <p>把 driver 包装成更接近业务的能力，例如 light service、motion service、audio service、BLE service。</p>
+                    </article>
+                    <article class="term">
+                        <b>state machine</b>
+                        <p>状态机。当前 app 有 IDLE、CONFIRM_WINDOW、RECORDING、FINISHING、EXPORT 五个状态。</p>
+                    </article>
+                    <article class="term">
+                        <b>native_sim</b>
+                        <p>Zephyr 的主机仿真目标，用来跑单元测试。当前 macOS 环境不能运行 POSIX 架构，需要 Linux。</p>
+                    </article>
+                    <article class="term">
+                        <b>bring-up</b>
+                        <p>新硬件第一次让软件跑起来的过程。目标是发现真实问题，不是立刻证明所有功能完美。</p>
+                    </article>
+                </div>
+            </section>
+
+            <section id="practice">
+                <h2>练习清单</h2>
+                <div class="two-col">
+                    <div class="grid">
+                        <label class="task"><input type="checkbox"><span>我能说出这个项目的 MCU、IMU、麦克风、LED、BLE、NFC 分别是什么。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能找到 `main.c`，并按顺序解释启动做了哪些事。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能在 DTS 里找到 LED P1.12、IMU I2C_0、PDM 引脚、NFC 开关。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能运行三个 static checks，并解释它们大概检查什么。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能运行 `./build.sh --pristine`，并知道 Flash/RAM 输出代表什么。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能刷机并打开 RTT，保存一份 boot log。</span></label>
+                    </div>
+                    <div class="grid">
+                        <label class="task"><input type="checkbox"><span>我能用 nRF Connect 搜到 `ARCH_BEAD`。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能通过 BLE 写 `FFE1` 改变 LED 颜色或亮度。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能解释为什么 LP6248 warning 当前不阻塞非 LP6248 联调。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能根据一条 `[APP] State transition` 日志判断状态机走到哪里。</span></label>
+                        <label class="task"><input type="checkbox"><span>我能把一个问题写成：板号、commit、操作步骤、期望、实际、日志证据。</span></label>
+                        <label class="task"><input type="checkbox"><span>我知道 native_sim 在当前 macOS 环境跑不了，需要 Linux。</span></label>
+                    </div>
+                </div>
+
+                <div class="note">
+                    推荐学习节奏：不要一次读完整个仓库。每次只拿一个问题，例如“为什么 BLE 能控制 LED”，然后沿着 `ble_control_service.c -> main.c callback -> drv_led_strip.c -> DTS P1.12` 走一遍。能讲出这条链路，你就真的入门了。
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div class="printbar">
+        <div class="progress" id="progress">0 / 0</div>
+        <button type="button" onclick="window.print()">打印 / 保存 PDF</button>
+    </div>
+
+    <script>
+        const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
+        const progress = document.getElementById('progress');
+
+        function renderProgress() {
+            const done = boxes.filter((box) => box.checked).length;
+            progress.textContent = `${done} / ${boxes.length}`;
+        }
+
+        boxes.forEach((box, index) => {
+            const key = `23ab-beginner-guide-check-${index}`;
+            box.checked = localStorage.getItem(key) === '1';
+            box.addEventListener('change', () => {
+                localStorage.setItem(key, box.checked ? '1' : '0');
+                renderProgress();
+            });
+        });
+
+        renderProgress();
+    </script>
+</body>
+</html>

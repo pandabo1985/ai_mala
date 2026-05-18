@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>23AB_02 真机联调执行方案</title>
+    <style>
+        :root {
+            --bg: #101820;
+            --panel: rgba(255, 250, 239, 0.94);
+            --paper: #fffaf0;
+            --ink: #1e2a32;
+            --muted: #6d746f;
+            --line: rgba(30, 42, 50, 0.14);
+            --accent: #ffb000;
+            --accent-dark: #8a5600;
+            --blue: #1c6dd0;
+            --green: #138a5b;
+            --red: #b74335;
+            --cream: #f4e8ce;
+            --shadow: 0 26px 70px rgba(0, 0, 0, 0.26);
+            --radius-xl: 30px;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            --serif: "Iowan Old Style", "Palatino Linotype", "Noto Serif CJK SC", Georgia, serif;
+            --mono: "SFMono-Regular", "Menlo", "Monaco", "Consolas", "Liberation Mono", monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            font-family: var(--sans);
+            background:
+                radial-gradient(circle at 8% 12%, rgba(255, 176, 0, 0.20), transparent 24%),
+                radial-gradient(circle at 90% 10%, rgba(28, 109, 208, 0.20), transparent 22%),
+                radial-gradient(circle at 70% 86%, rgba(19, 138, 91, 0.18), transparent 24%),
+                linear-gradient(135deg, #0e171e 0%, #13232d 48%, #1f2d28 100%);
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.16;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+            background-size: 36px 36px;
+        }
+
+        .layout {
+            width: min(1520px, calc(100vw - 32px));
+            margin: 24px auto 56px;
+            display: grid;
+            grid-template-columns: 300px minmax(0, 1fr);
+            gap: 24px;
+        }
+
+        .sidebar {
+            position: sticky;
+            top: 24px;
+            align-self: start;
+            padding: 24px;
+            border: 1px solid rgba(255, 250, 239, 0.18);
+            border-radius: var(--radius-xl);
+            color: #fffaf0;
+            background: rgba(12, 20, 25, 0.78);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(20px);
+        }
+
+        .sidebar h2 {
+            margin: 0 0 10px;
+            color: var(--accent);
+            font: 800 0.9rem/1.2 var(--sans);
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .sidebar p {
+            margin: 0 0 18px;
+            color: rgba(255, 250, 239, 0.72);
+            line-height: 1.65;
+        }
+
+        .toc {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .toc a {
+            display: block;
+            margin: 8px 0;
+            padding: 10px 12px;
+            color: #fffaf0;
+            text-decoration: none;
+            border: 1px solid transparent;
+            border-radius: 14px;
+            transition: 0.2s ease;
+        }
+
+        .toc a:hover,
+        .toc a:focus-visible {
+            color: var(--accent);
+            border-color: rgba(255, 176, 0, 0.36);
+            background: rgba(255, 176, 0, 0.10);
+            transform: translateX(3px);
+        }
+
+        .content {
+            min-width: 0;
+        }
+
+        .hero,
+        section {
+            border: 1px solid rgba(255, 250, 239, 0.38);
+            border-radius: var(--radius-xl);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+        }
+
+        .hero {
+            position: relative;
+            overflow: hidden;
+            padding: 44px;
+            min-height: 360px;
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            width: 360px;
+            height: 360px;
+            right: -100px;
+            top: -100px;
+            border-radius: 999px;
+            background:
+                linear-gradient(135deg, rgba(255, 176, 0, 0.55), rgba(19, 138, 91, 0.14)),
+                repeating-linear-gradient(45deg, transparent 0 12px, rgba(255, 255, 255, 0.24) 12px 14px);
+            filter: blur(0.2px);
+            opacity: 0.7;
+        }
+
+        .eyebrow {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 22px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            color: var(--accent-dark);
+            background: rgba(255, 176, 0, 0.16);
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .eyebrow::before {
+            content: "";
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            background: var(--green);
+            box-shadow: 0 0 0 6px rgba(19, 138, 91, 0.14);
+        }
+
+        h1 {
+            position: relative;
+            z-index: 1;
+            max-width: 820px;
+            margin: 0;
+            color: #15212a;
+            font: 900 clamp(2.4rem, 6vw, 5.6rem)/0.95 var(--serif);
+            letter-spacing: -0.06em;
+        }
+
+        .hero-lead {
+            position: relative;
+            z-index: 1;
+            max-width: 780px;
+            margin: 24px 0 0;
+            color: var(--muted);
+            font-size: 1.08rem;
+            line-height: 1.8;
+        }
+
+        .hero-grid,
+        .cards,
+        .module-grid,
+        .evidence-grid {
+            display: grid;
+            gap: 16px;
+        }
+
+        .hero-grid {
+            position: relative;
+            z-index: 1;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            margin-top: 32px;
+        }
+
+        .metric,
+        .card,
+        .test-card,
+        .record-card {
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: rgba(255, 255, 255, 0.58);
+        }
+
+        .metric {
+            padding: 18px;
+        }
+
+        .metric b {
+            display: block;
+            margin-bottom: 4px;
+            font: 900 1.55rem/1 var(--serif);
+        }
+
+        .metric span {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        section {
+            margin-top: 24px;
+            padding: 34px;
+        }
+
+        section h2 {
+            margin: 0 0 18px;
+            font: 900 2rem/1.1 var(--serif);
+            letter-spacing: -0.035em;
+        }
+
+        h3 {
+            margin: 0 0 10px;
+            font-size: 1.12rem;
+        }
+
+        p {
+            line-height: 1.75;
+        }
+
+        .note {
+            margin: 16px 0 0;
+            padding: 16px 18px;
+            border-left: 5px solid var(--accent);
+            border-radius: 16px;
+            background: rgba(255, 176, 0, 0.12);
+            color: #523908;
+            line-height: 1.7;
+        }
+
+        .cards {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .card {
+            padding: 22px;
+        }
+
+        .card .tag,
+        .test-card .tag {
+            display: inline-block;
+            margin-bottom: 12px;
+            padding: 5px 9px;
+            border-radius: 999px;
+            color: var(--blue);
+            background: rgba(28, 109, 208, 0.10);
+            font: 800 0.78rem/1 var(--sans);
+            letter-spacing: 0.04em;
+        }
+
+        .flow {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(120px, 1fr));
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .flow div {
+            min-height: 106px;
+            padding: 14px;
+            border-radius: 18px;
+            color: #fffaf0;
+            background: linear-gradient(145deg, #192b36, #233b3a);
+            box-shadow: inset 0 0 0 1px rgba(255, 250, 239, 0.12);
+        }
+
+        .flow b {
+            display: block;
+            margin-bottom: 7px;
+            color: var(--accent);
+        }
+
+        .phase {
+            position: relative;
+            margin-top: 18px;
+            padding: 22px 22px 22px 74px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: rgba(255, 255, 255, 0.56);
+        }
+
+        .phase::before {
+            content: attr(data-step);
+            position: absolute;
+            left: 22px;
+            top: 22px;
+            width: 34px;
+            height: 34px;
+            display: grid;
+            place-items: center;
+            border-radius: 12px;
+            color: #101820;
+            background: var(--accent);
+            font-weight: 900;
+        }
+
+        .checks {
+            display: grid;
+            gap: 9px;
+            margin-top: 14px;
+        }
+
+        label.check {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            padding: 11px 12px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: rgba(255, 250, 239, 0.62);
+            line-height: 1.55;
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin-top: 2px;
+            accent-color: var(--green);
+        }
+
+        code,
+        pre {
+            font-family: var(--mono);
+        }
+
+        code {
+            padding: 2px 6px;
+            border-radius: 8px;
+            background: rgba(16, 24, 32, 0.08);
+        }
+
+        pre {
+            overflow-x: auto;
+            margin: 14px 0 0;
+            padding: 18px;
+            border-radius: 18px;
+            color: #f9f5e8;
+            background: #101820;
+            box-shadow: inset 0 0 0 1px rgba(255, 250, 239, 0.12);
+            line-height: 1.58;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            margin-top: 16px;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.50);
+        }
+
+        th,
+        td {
+            padding: 13px 14px;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+            vertical-align: top;
+            line-height: 1.55;
+        }
+
+        th {
+            color: #2b3a42;
+            background: rgba(255, 176, 0, 0.16);
+            font-weight: 900;
+        }
+
+        tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .module-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .test-card {
+            padding: 22px;
+        }
+
+        .test-card.good {
+            border-left: 6px solid var(--green);
+        }
+
+        .test-card.warn {
+            border-left: 6px solid var(--accent);
+        }
+
+        .test-card.risk {
+            border-left: 6px solid var(--red);
+        }
+
+        .mini-list {
+            margin: 10px 0 0;
+            padding-left: 18px;
+            line-height: 1.75;
+        }
+
+        .decision {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .decision .card {
+            min-height: 210px;
+        }
+
+        .level-a {
+            border-top: 7px solid var(--red);
+        }
+
+        .level-b {
+            border-top: 7px solid var(--accent);
+        }
+
+        .level-c {
+            border-top: 7px solid var(--green);
+        }
+
+        .evidence-grid {
+            grid-template-columns: 1.2fr 0.8fr;
+        }
+
+        .record-card {
+            padding: 22px;
+        }
+
+        .record-lines {
+            display: grid;
+            gap: 9px;
+            margin-top: 10px;
+        }
+
+        .record-lines span {
+            display: block;
+            padding: 10px 12px;
+            border-bottom: 1px dashed rgba(30, 42, 50, 0.24);
+            color: var(--muted);
+        }
+
+        .printbar {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            z-index: 10;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        button {
+            border: 0;
+            border-radius: 999px;
+            padding: 12px 16px;
+            color: #101820;
+            background: var(--accent);
+            font-weight: 900;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.24);
+            cursor: pointer;
+        }
+
+        .progress {
+            min-width: 120px;
+            padding: 11px 14px;
+            border: 1px solid rgba(255, 250, 239, 0.28);
+            border-radius: 999px;
+            color: #fffaf0;
+            background: rgba(12, 20, 25, 0.84);
+            font-weight: 800;
+            text-align: center;
+        }
+
+        @media (max-width: 1100px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: relative;
+                top: auto;
+            }
+
+            .hero-grid,
+            .cards,
+            .module-grid,
+            .decision,
+            .evidence-grid,
+            .flow {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media print {
+            body {
+                background: #fff;
+            }
+
+            body::before,
+            .sidebar,
+            .printbar {
+                display: none;
+            }
+
+            .layout {
+                width: auto;
+                margin: 0;
+                display: block;
+            }
+
+            .hero,
+            section {
+                box-shadow: none;
+                border-color: #ccc;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <h2>Integration Runbook</h2>
+            <p>面向 23AB_02 / nRF54L15 真机联调现场使用。建议打开本页后逐项勾选、记录证据、按阻塞级别收敛问题。</p>
+            <ol class="toc">
+                <li><a href="#scope">范围与结论</a></li>
+                <li><a href="#architecture">项目链路分析</a></li>
+                <li><a href="#prep">联调准备</a></li>
+                <li><a href="#runbook">执行步骤</a></li>
+                <li><a href="#modules">分模块测试</a></li>
+                <li><a href="#faults">故障分级</a></li>
+                <li><a href="#records">记录模板</a></li>
+                <li><a href="#acceptance">验收标准</a></li>
+            </ol>
+        </aside>
+
+        <main class="content">
+            <header class="hero">
+                <div class="eyebrow">23AB_02 Real-device Joint Test</div>
+                <h1>真机联调执行步骤与方式方案</h1>
+                <p class="hero-lead">
+                    这份方案基于当前 `firmware/` 主工程、23AB_02 原理图分析、非 LP6248 联调准入 review 和最近一次目标板 pristine build。目标不是一次性证明所有硬件完美，而是让团队在同一块板子上稳定完成刷机、启动、自检、BLE、NFC、LED、IMU、PDM、应用状态机和电源现象的分层验证。
+                </p>
+                <div class="hero-grid">
+                    <div class="metric"><b>a061631</b><span>当前分析基线 commit</span></div>
+                    <div class="metric"><b>166552 B</b><span>最近一次目标固件 Flash</span></div>
+                    <div class="metric"><b>37432 B</b><span>最近一次目标固件 RAM</span></div>
+                    <div class="metric"><b>LP6248</b><span>数据手册确认仍排除</span></div>
+                </div>
+            </header>
+
+            <section id="scope">
+                <h2>范围与结论</h2>
+                <div class="cards">
+                    <article class="card">
+                        <span class="tag">目标</span>
+                        <h3>形成可执行联调闭环</h3>
+                        <p>从构建、刷机、上电、RTT 日志到手机侧 BLE/NFC，再到传感器和业务状态机，所有步骤都有输入、操作、期望现象和记录方式。</p>
+                    </article>
+                    <article class="card">
+                        <span class="tag">边界</span>
+                        <h3>LP6248 只做非阻塞记录</h3>
+                        <p>LP6248 的寄存器表、SOC/电压/charging 换算公式仍需官方数据手册确认。本方案只要求记录 fuel gauge pass 或 non-fatal warning。</p>
+                    </article>
+                    <article class="card">
+                        <span class="tag">策略</span>
+                        <h3>先保启动，再拆模块</h3>
+                        <p>默认 bring-up 模式下自检 warning 不阻塞其他模块。只有电源异常、无法刷机、无 RTT、反复复位这类问题才立即停线。</p>
+                    </article>
+                </div>
+                <p class="note">
+                    当前固件默认 `CONFIG_BRINGUP_STRICT_BOOT=n`，所以 self-test 或 app init 中的单项失败会记录日志并继续，适合第一轮真机联调。需要生产式严格行为时，再启用 `CONFIG_BRINGUP_STRICT_BOOT`。
+                </p>
+            </section>
+
+            <section id="architecture">
+                <h2>项目链路分析</h2>
+                <p>
+                    当前固件是 Zephyr / nRF54L15 单应用工程。入口是 `firmware/src/main.c`，主路径是板级初始化、RTT 日志、board self-test、BLE 服务、外设初始化、app state machine，然后进入 10ms tick 主循环。联调时应围绕这条主路径逐层观察。
+                </p>
+                <div class="flow" aria-label="firmware flow">
+                    <div><b>1. Build</b>静态检查和 `./build.sh --pristine` 先确认镜像可用。</div>
+                    <div><b>2. Flash</b>SWD/J-Link 下载到 `cb23_nrf54l15/nrf54l15/cpuapp`。</div>
+                    <div><b>3. Boot</b>`board_init()`、RTT、watchdog、自检日志。</div>
+                    <div><b>4. Probe</b>LED、BMI1720、PDM、NFC、charger、wireless、LP6248 非致命探测。</div>
+                    <div><b>5. Services</b>BLE advertising、NFC NDEF、light/audio/motion/export 服务。</div>
+                    <div><b>6. App</b>double tap -> confirm -> rotation -> recording -> finishing -> export。</div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>层级</th>
+                            <th>关键文件</th>
+                            <th>联调观察点</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>板级配置</td>
+                            <td>`firmware/boards/arm/cb23_nrf54l15/*.dts`、`firmware/prj.conf`</td>
+                            <td>P1.12 LED、I2C_0 BMI1720、I2C_1 LP6248、PDM20、NFCT、RTT、BLE 配置。</td>
+                        </tr>
+                        <tr>
+                            <td>驱动层</td>
+                            <td>`src/drivers/drv_led_strip.c`、`drv_bmi1720.c`、`drv_pdm_mic.c`、`drv_nfc.c`</td>
+                            <td>初始化返回值、I2C chip id、PDM frame、NFC enable、单线 LED 波形或亮灯。</td>
+                        </tr>
+                        <tr>
+                            <td>服务层</td>
+                            <td>`src/services/ble_*`、`motion_service.c`、`audio_service.c`、`light_service.c`</td>
+                            <td>BLE 广播/GATT、100 样本 gyro 校准、10ms audio polling、灯效 tick。</td>
+                        </tr>
+                        <tr>
+                            <td>应用层</td>
+                            <td>`src/app/app_state_machine.c`、`src/app/board_self_test.c`</td>
+                            <td>`[TEST]` 自检日志和 `[APP] State transition` 是否符合业务链路。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="prep">
+                <h2>联调准备</h2>
+                <div class="phase" data-step="0">
+                    <h3>人员与设备</h3>
+                    <div class="checks">
+                        <label class="check"><input type="checkbox">23AB_02 V2 板卡，贴上板号或序列号，记录硬件版本和改线情况。</label>
+                        <label class="check"><input type="checkbox">J-Link / SWD 下载器，确认 SWDIO、SWDCLK、GND、供电连接可靠。</label>
+                        <label class="check"><input type="checkbox">JLinkRTTViewer 或等效 RTT 工具，用于保存完整启动日志。</label>
+                        <label class="check"><input type="checkbox">手机安装 nRF Connect，支持 BLE 扫描、连接、读写 characteristic；另一台手机或同一台手机用于 NFC 贴靠。</label>
+                        <label class="check"><input type="checkbox">万用表必备，示波器建议准备，逻辑分析仪用于 I2C/PDM 深排。</label>
+                    </div>
+                </div>
+                <div class="phase" data-step="1">
+                    <h3>代码与构建基线</h3>
+                    <pre><code>git rev-parse --short HEAD
+git status --short
+python3 firmware/tests/static/test_non_lp6248_bringup_readiness.py
+python3 firmware/tests/static/test_23ab_pinmap.py
+python3 firmware/tests/static/test_23ab_docs_consistency.py
+./build.sh --pristine</code></pre>
+                    <p>期望：三个静态检查均 PASS，目标板 pristine build 成功，Flash/RAM 和本页顶部记录接近。若 `git status --short` 不为空，需要说明是临时日志、文档变更还是待提交代码。</p>
+                </div>
+                <div class="phase" data-step="2">
+                    <h3>上电前硬件确认</h3>
+                    <div class="checks">
+                        <label class="check"><input type="checkbox">目检无短路、虚焊、反向焊接、明显过热痕迹。</label>
+                        <label class="check"><input type="checkbox">测量 +BAT，确认电池或外部供电在安全范围内。</label>
+                        <label class="check"><input type="checkbox">上电后先测 +3V0，应稳定在 3.0V 附近；若异常，停止刷机和功能测试。</label>
+                        <label class="check"><input type="checkbox">确认板子不会在 30 秒内出现异常发热、掉电或反复复位。</label>
+                    </div>
+                </div>
+            </section>
+
+            <section id="runbook">
+                <h2>执行步骤</h2>
+                <div class="phase" data-step="1">
+                    <h3>刷机</h3>
+                    <pre><code># 推荐先使用 sysbuild 输出目录
+west flash -d build
+
+# 如果本地 west 只识别应用 build，可尝试
+west flash -d build/firmware</code></pre>
+                    <p>期望：J-Link 能识别 nRF54L15，擦写和 verify 成功。刷机失败时先排查 SWD 连接、供电、目标芯片识别，而不是先改固件。</p>
+                </div>
+
+                <div class="phase" data-step="2">
+                    <h3>启动日志采集</h3>
+                    <div class="checks">
+                        <label class="check"><input type="checkbox">打开 RTT，复位板子，保存从 boot 到 BLE advertising 的完整日志。</label>
+                        <label class="check"><input type="checkbox">看到 `[TEST] Starting board self-test...`。</label>
+                        <label class="check"><input type="checkbox">看到 `led init issued (verify P1.12 DIN on hardware)`。</label>
+                        <label class="check"><input type="checkbox">看到 `imu chip id` 或 `imu needs bring-up attention`，并记录实际值。</label>
+                        <label class="check"><input type="checkbox">看到 `mic pass`、`nfc pass`、`charger pass`、`wireless pass` 或对应 warning。</label>
+                        <label class="check"><input type="checkbox">看到 LP6248 `fuel gauge pass` 或 `non-fatal` warning，不因它阻塞本轮非 LP6248 联调。</label>
+                        <label class="check"><input type="checkbox">看到 `[BLE] Advertising started` 和 `[APP] State machine init ok`，若 app init 失败则记录后继续测试可独立验证的模块。</label>
+                    </div>
+                </div>
+
+                <div class="phase" data-step="3">
+                    <h3>主循环稳定性观察</h3>
+                    <p>保持上电 5 分钟，观察 RTT、LED、电源和温升。主循环每 10ms tick app/light，每 60s 打印 battery/charger/wireless 状态。</p>
+                    <div class="checks">
+                        <label class="check"><input type="checkbox">5 分钟内无 watchdog reset、HardFault、assert、反复 BLE 重启。</label>
+                        <label class="check"><input type="checkbox">每 60s 可看到 `[MAIN] Battery`、`[MAIN] Charger`、`Wireless` 相关日志。</label>
+                        <label class="check"><input type="checkbox">若 SOC 小于 5 且未充电导致 safe mode，记录电池实测电压，不按固件 bug 处理。</label>
+                    </div>
+                </div>
+
+                <div class="phase" data-step="4">
+                    <h3>按模块执行，按证据关闭</h3>
+                    <p>每个模块至少留下 1 条证据：RTT 截图/日志片段、手机截图、示波器截图、万用表读数、或短视频。没有证据的“通过”不计入完成。</p>
+                </div>
+            </section>
+
+            <section id="modules">
+                <h2>分模块测试方式</h2>
+                <div class="module-grid">
+                    <article class="test-card good">
+                        <span class="tag">LED</span>
+                        <h3>单线 LED 与灯效</h3>
+                        <ul class="mini-list">
+                            <li>硬件点：U8 DIN，经 R8，MCU `P1.12`。</li>
+                            <li>方式 1：启动后确认 self-test 已执行 `led_init()` 和 `led_off()`。</li>
+                            <li>方式 2：nRF Connect 写 LED control characteristic `0000FFE1-0000-1000-8000-00805F9B34FB`，4 字节格式 `[R, G, B, Brightness%]`，例如红色半亮 `FF 00 00 32`。</li>
+                            <li>方式 3：进入 app recording 后观察 RMS resonance 亮度变化。</li>
+                            <li>判定：能按 BLE 指令变色/调亮度，或示波器在 P1.12 看到单线数据波形。</li>
+                        </ul>
+                    </article>
+
+                    <article class="test-card warn">
+                        <span class="tag">BMI1720</span>
+                        <h3>IMU、旋转和 double tap</h3>
+                        <ul class="mini-list">
+                            <li>硬件点：I2C_0，SCL `P2.01`，SDA `P2.05`，INT1/INT2 未接。</li>
+                            <li>启动期先确认 `[TEST] imu chip id`，预期与 BMI1720 驱动识别值一致。</li>
+                            <li>静置 1 秒以上，等待 motion service 完成 100 个样本的 gyro bias calibration。</li>
+                            <li>触发 double tap，期望 app 从 `APP_IDLE(0)` 进入 `APP_CONFIRM_WINDOW(1)`。</li>
+                            <li>3 秒窗口内沿 Z 轴正向旋转超过 45 度，期望进入 `APP_RECORDING(2)`；反向旋转应取消回 idle。</li>
+                            <li>风险：当前板子没有 IMU 中断线，double tap 依赖轮询状态，必须作为重点实测项。</li>
+                        </ul>
+                    </article>
+
+                    <article class="test-card good">
+                        <span class="tag">PDM / Audio</span>
+                        <h3>MSM261 麦克风与录音链路</h3>
+                        <ul class="mini-list">
+                            <li>硬件点：PDM clock `P1.06`，PDM data `P2.10`。</li>
+                            <li>启动期确认 `mic pass`；若失败，用示波器检查 PDM clock 和麦克风供电。</li>
+                            <li>进入 `APP_RECORDING` 后，RTT 应出现 `Starting audio recording`。</li>
+                            <li>对麦克风轻拍或播放固定音源，观察 LED RMS resonance 是否随声音变化。</li>
+                            <li>录音 10 秒后应进入 finishing/export，RTT 记录音频 summary。</li>
+                        </ul>
+                    </article>
+
+                    <article class="test-card good">
+                        <span class="tag">BLE</span>
+                        <h3>广播、连接、GATT 控制</h3>
+                        <ul class="mini-list">
+                            <li>设备名：`ARCH_BEAD`。</li>
+                            <li>状态服务：`0000FFF0-0000-1000-8000-00805F9B34FB`。</li>
+                            <li>Battery characteristic：`FFF1`，格式 `[level, voltage_h, voltage_l, charging]`。</li>
+                            <li>IMU characteristic：`FFF2`，格式 `[gyro_x float, gyro_y float, gyro_z float, tap]`，当前主循环未持续生产 IMU BLE status 时可只记录读取结果。</li>
+                            <li>控制服务：`0000FFE0-0000-1000-8000-00805F9B34FB`，`FFE1` 写 LED，`FFE2` 写设备命令。</li>
+                            <li>设备命令：`01` reboot 可验证；`02` factory reset 和 `03` sleep 当前仅记录 not implemented。</li>
+                        </ul>
+                    </article>
+
+                    <article class="test-card good">
+                        <span class="tag">NFC</span>
+                        <h3>NFC Type 2 Tag / NDEF</h3>
+                        <ul class="mini-list">
+                            <li>硬件点：nRF54L15 NFCT，`NFC1=P1.02`，`NFC2=P1.03`。</li>
+                            <li>启动期确认 `nfc pass`，且 `nfc_enable(true)` 后无错误日志。</li>
+                            <li>手机贴靠 NFC 天线区域，读取 NDEF 文本或设备信息。</li>
+                            <li>若读取失败，先调整贴靠位置和手机型号，再检查匹配电路/天线焊接。</li>
+                        </ul>
+                    </article>
+
+                    <article class="test-card risk">
+                        <span class="tag">Power</span>
+                        <h3>4054 / NU1680 / LP6248 记录方式</h3>
+                        <ul class="mini-list">
+                            <li>4054：当前 MCU 无可靠状态脚，固件 facade 不代表真实充电状态。用万用表和热像/温感观察充电现象。</li>
+                            <li>NU1680：当前 `i2c22` disabled，无线充状态以硬件供电链路测量为准。</li>
+                            <li>LP6248：本方案不做寄存器表确认。只记录 `fuel gauge pass` 或 non-fatal warning，并用万用表记录电池电压作为后续校准输入。</li>
+                            <li>停线条件：+3V0 异常、器件明显发热、无线充输入异常拉低、反复掉电。</li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+
+            <section id="faults">
+                <h2>故障分级与处理方式</h2>
+                <div class="decision">
+                    <article class="card level-a">
+                        <h3>A 级：立即停线</h3>
+                        <p>影响供电、刷机、启动或安全，继续测试会污染结论或损坏硬件。</p>
+                        <ul class="mini-list">
+                            <li>+3V0 不稳定或明显偏离。</li>
+                            <li>J-Link 无法识别芯片。</li>
+                            <li>无 RTT 且无法确认程序启动。</li>
+                            <li>HardFault、assert、watchdog reset 循环。</li>
+                            <li>器件发热、冒烟、异常电流。</li>
+                        </ul>
+                    </article>
+                    <article class="card level-b">
+                        <h3>B 级：记录并隔离</h3>
+                        <p>单模块失败，但不影响其他模块继续联调。先保留现场，再决定是否补测。</p>
+                        <ul class="mini-list">
+                            <li>BMI1720 chip id 失败。</li>
+                            <li>PDM init 失败或无音频响应。</li>
+                            <li>BLE 能广播但 GATT 写入异常。</li>
+                            <li>NFC 手机读取失败。</li>
+                            <li>LED 不亮但固件未崩溃。</li>
+                        </ul>
+                    </article>
+                    <article class="card level-c">
+                        <h3>C 级：不阻塞本轮</h3>
+                        <p>当前设计已知边界或待资料确认项，记录即可，不作为非 LP6248 联调阻断。</p>
+                        <ul class="mini-list">
+                            <li>LP6248 non-fatal warning。</li>
+                            <li>4054/NU1680 无固件可读状态。</li>
+                            <li>IMU BLE status characteristic 读取为默认值。</li>
+                            <li>factory reset / sleep 命令 not implemented。</li>
+                        </ul>
+                    </article>
+                </div>
+            </section>
+
+            <section id="records">
+                <h2>现场记录模板</h2>
+                <div class="evidence-grid">
+                    <article class="record-card">
+                        <h3>单板联调记录</h3>
+                        <div class="record-lines">
+                            <span>板号 / SN：</span>
+                            <span>硬件版本 / 改线说明：</span>
+                            <span>固件 commit：a061631 或实际 commit</span>
+                            <span>构建命令和结果：</span>
+                            <span>刷机命令和结果：</span>
+                            <span>供电方式 / +BAT / +3V0：</span>
+                            <span>RTT 日志文件路径：</span>
+                            <span>手机型号 / nRF Connect 版本：</span>
+                            <span>测试人员 / 日期：</span>
+                        </div>
+                    </article>
+                    <article class="record-card">
+                        <h3>模块结果快照</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>模块</th>
+                                    <th>结果</th>
+                                    <th>证据</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Boot/RTT</td><td>Pass / Fail</td><td>日志片段</td></tr>
+                                <tr><td>LED</td><td>Pass / Fail</td><td>视频/示波器</td></tr>
+                                <tr><td>IMU</td><td>Pass / Fail</td><td>chip id/状态机日志</td></tr>
+                                <tr><td>PDM</td><td>Pass / Fail</td><td>录音/RMS/日志</td></tr>
+                                <tr><td>BLE</td><td>Pass / Fail</td><td>手机截图</td></tr>
+                                <tr><td>NFC</td><td>Pass / Fail</td><td>手机截图</td></tr>
+                                <tr><td>Power</td><td>Pass / Risk</td><td>万用表读数</td></tr>
+                            </tbody>
+                        </table>
+                    </article>
+                </div>
+                <div class="phase" data-step="R">
+                    <h3>推荐日志命名</h3>
+                    <pre><code>logs/
+  2026-05-18_board-A01_boot-rtt.txt
+  2026-05-18_board-A01_ble-nrfconnect.png
+  2026-05-18_board-A01_nfc-read.png
+  2026-05-18_board-A01_led-p1-12-scope.png
+  2026-05-18_board-A01_power-readings.md</code></pre>
+                </div>
+            </section>
+
+            <section id="acceptance">
+                <h2>验收标准</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>阶段</th>
+                            <th>Go 条件</th>
+                            <th>No-Go 条件</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>上板前</td>
+                            <td>静态检查 PASS，`./build.sh --pristine` PASS，工作区和 commit 可追溯。</td>
+                            <td>构建失败、DTS/文档静态检查失败、无法说明固件版本。</td>
+                        </tr>
+                        <tr>
+                            <td>启动</td>
+                            <td>RTT 有完整 boot/self-test/BLE/app 日志，无崩溃循环。</td>
+                            <td>无 RTT、反复复位、HardFault、safe mode 无法解释。</td>
+                        </tr>
+                        <tr>
+                            <td>基础外设</td>
+                            <td>LED、BMI1720、PDM、BLE、NFC 至少能完成独立观测或明确定位到硬件点。</td>
+                            <td>多个模块同时无响应且无法排除供电/时钟/焊接问题。</td>
+                        </tr>
+                        <tr>
+                            <td>业务链路</td>
+                            <td>至少一次完成 double tap 或替代触发验证、45 度旋转确认、录音、fade/export 的状态链路；若 double tap 失败，必须形成专项问题单。</td>
+                            <td>状态机无法初始化，或 recording 会导致系统异常。</td>
+                        </tr>
+                        <tr>
+                            <td>收口</td>
+                            <td>每个模块有结果、证据和下一步；LP6248 单独进入数据手册确认任务。</td>
+                            <td>只有口头结论，没有日志、截图、测量值或复现步骤。</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="note">
+                    第一轮联调建议以“发现真实硬件差异”为目标，不追求一次全绿。最有价值的输出是可复现的问题单：板号、commit、供电方式、操作步骤、期望现象、实际现象、RTT 片段和测量证据。
+                </p>
+            </section>
+        </main>
+    </div>
+
+    <div class="printbar">
+        <div class="progress" id="progress">0 / 0</div>
+        <button type="button" onclick="window.print()">打印 / 保存 PDF</button>
+    </div>
+
+    <script>
+        const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
+        const progress = document.getElementById('progress');
+
+        function renderProgress() {
+            const done = boxes.filter((box) => box.checked).length;
+            progress.textContent = `${done} / ${boxes.length}`;
+        }
+
+        boxes.forEach((box, index) => {
+            const key = `23ab-integration-check-${index}`;
+            box.checked = localStorage.getItem(key) === '1';
+            box.addEventListener('change', () => {
+                localStorage.setItem(key, box.checked ? '1' : '0');
+                renderProgress();
+            });
+        });
+
+        renderProgress();
+    </script>
+</body>
+</html>
