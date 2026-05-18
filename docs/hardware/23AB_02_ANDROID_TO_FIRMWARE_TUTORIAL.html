@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>从 Android 到 23AB 固件开发：nRF54L15 技术教程</title>
+    <style>
+        :root {
+            --bg: #f3efe7;
+            --paper: rgba(255, 252, 246, 0.92);
+            --paper-strong: #fffdf8;
+            --text: #18222f;
+            --muted: #5d6776;
+            --line: rgba(24, 34, 47, 0.12);
+            --accent: #0a6cff;
+            --accent-soft: rgba(10, 108, 255, 0.10);
+            --teal: #1d8f8a;
+            --amber: #b67414;
+            --red: #b53a2d;
+            --shadow: 0 24px 70px rgba(40, 58, 90, 0.12);
+            --radius-xl: 28px;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            --serif: "Iowan Old Style", "Palatino Linotype", "Noto Serif CJK SC", Georgia, serif;
+            --mono: "SFMono-Regular", "Menlo", "Monaco", "Consolas", "Liberation Mono", monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            color: var(--text);
+            font-family: var(--sans);
+            background:
+                radial-gradient(circle at top left, rgba(10, 108, 255, 0.10), transparent 24%),
+                radial-gradient(circle at bottom right, rgba(29, 143, 138, 0.08), transparent 22%),
+                linear-gradient(180deg, #faf7f1 0%, var(--bg) 100%);
+        }
+
+        .layout {
+            width: min(1540px, calc(100vw - 32px));
+            margin: 20px auto 48px;
+            display: grid;
+            grid-template-columns: 300px minmax(0, 1fr);
+            gap: 24px;
+        }
+
+        .sidebar {
+            position: sticky;
+            top: 20px;
+            align-self: start;
+            padding: 24px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-xl);
+            background: var(--paper);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px);
+        }
+
+        .sidebar h2 {
+            margin: 0 0 8px;
+            font-size: 0.95rem;
+            letter-spacing: 0.10em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .sidebar p {
+            margin: 0 0 18px;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            color: var(--muted);
+        }
+
+        .toc {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .toc li + li {
+            margin-top: 8px;
+        }
+
+        .toc a {
+            display: block;
+            padding: 10px 12px;
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--text);
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .toc a:hover,
+        .toc a:focus-visible {
+            background: var(--accent-soft);
+            transform: translateX(2px);
+        }
+
+        .content {
+            min-width: 0;
+        }
+
+        .hero,
+        section {
+            border: 1px solid var(--line);
+            border-radius: var(--radius-xl);
+            background: var(--paper-strong);
+            box-shadow: var(--shadow);
+        }
+
+        .hero {
+            position: relative;
+            padding: 40px;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(125deg, rgba(10, 108, 255, 0.08), transparent 30%),
+                linear-gradient(320deg, rgba(29, 143, 138, 0.08), transparent 35%);
+            pointer-events: none;
+        }
+
+        .eyebrow {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(24, 34, 47, 0.05);
+            color: var(--muted);
+            font-size: 0.84rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            position: relative;
+            z-index: 1;
+            margin: 18px 0 14px;
+            font-family: var(--serif);
+            font-size: clamp(2.2rem, 4.2vw, 4rem);
+            line-height: 1.02;
+            letter-spacing: -0.05em;
+        }
+
+        .hero p {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0;
+            font-size: 1.05rem;
+            line-height: 1.85;
+            color: var(--muted);
+        }
+
+        .pill-row {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: 999px;
+            font-size: 0.92rem;
+            border: 1px solid transparent;
+        }
+
+        .pill.blue {
+            color: var(--accent);
+            background: rgba(10, 108, 255, 0.11);
+            border-color: rgba(10, 108, 255, 0.12);
+        }
+
+        .pill.teal {
+            color: var(--teal);
+            background: rgba(29, 143, 138, 0.12);
+            border-color: rgba(29, 143, 138, 0.14);
+        }
+
+        .pill.amber {
+            color: var(--amber);
+            background: rgba(182, 116, 20, 0.10);
+            border-color: rgba(182, 116, 20, 0.14);
+        }
+
+        section {
+            margin-top: 24px;
+            padding: 32px;
+        }
+
+        h2 {
+            margin: 0 0 16px;
+            font-family: var(--serif);
+            font-size: 1.95rem;
+            letter-spacing: -0.03em;
+        }
+
+        h3 {
+            margin: 24px 0 12px;
+            font-size: 1.1rem;
+        }
+
+        p,
+        li {
+            font-size: 0.99rem;
+            line-height: 1.85;
+        }
+
+        ul,
+        ol {
+            margin: 12px 0 0 1.2rem;
+        }
+
+        .grid {
+            display: grid;
+            gap: 16px;
+        }
+
+        .two-col {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .three-col {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .card {
+            padding: 20px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--line);
+            background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(247,242,234,0.92));
+        }
+
+        .card strong {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 1.04rem;
+        }
+
+        .label {
+            display: inline-block;
+            margin-bottom: 10px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .label.blue {
+            background: rgba(10, 108, 255, 0.11);
+            color: var(--accent);
+        }
+
+        .label.teal {
+            background: rgba(29, 143, 138, 0.12);
+            color: var(--teal);
+        }
+
+        .label.amber {
+            background: rgba(182, 116, 20, 0.10);
+            color: var(--amber);
+        }
+
+        .label.red {
+            background: rgba(181, 58, 45, 0.10);
+            color: var(--red);
+        }
+
+        .callout {
+            margin-top: 18px;
+            padding: 18px 20px;
+            border-radius: 18px;
+            border-left: 4px solid var(--accent);
+            background: #f5f9ff;
+        }
+
+        .callout.warn {
+            border-left-color: var(--amber);
+            background: #fff7eb;
+        }
+
+        .callout.danger {
+            border-left-color: var(--red);
+            background: #fff2ef;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        th,
+        td {
+            padding: 14px 16px;
+            text-align: left;
+            vertical-align: top;
+            border-bottom: 1px solid var(--line);
+            font-size: 0.95rem;
+            line-height: 1.7;
+        }
+
+        th {
+            background: #f2f6fb;
+            font-size: 0.85rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        pre {
+            margin: 14px 0 0;
+            padding: 18px 20px;
+            overflow-x: auto;
+            border-radius: 18px;
+            border: 1px solid rgba(255,255,255,0.08);
+            background: #0f1725;
+            color: #edf3ff;
+            font: 0.92rem/1.65 var(--mono);
+        }
+
+        code,
+        .path {
+            font-family: var(--mono);
+            font-size: 0.92rem;
+        }
+
+        code {
+            padding: 0.15rem 0.4rem;
+            border-radius: 8px;
+            background: rgba(24, 34, 47, 0.06);
+        }
+
+        .step-list {
+            counter-reset: step;
+            list-style: none;
+            margin: 20px 0 0;
+            padding: 0;
+        }
+
+        .step-list li {
+            position: relative;
+            margin: 0 0 14px;
+            padding: 18px 18px 18px 60px;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: rgba(255,255,255,0.92);
+        }
+
+        .step-list li::before {
+            counter-increment: step;
+            content: counter(step);
+            position: absolute;
+            left: 18px;
+            top: 18px;
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            color: #fff;
+            background: var(--accent);
+        }
+
+        .footer-note {
+            margin-top: 14px;
+            font-size: 0.92rem;
+            color: var(--muted);
+        }
+
+        @media (max-width: 1160px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: static;
+            }
+
+            .two-col,
+            .three-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .layout {
+                width: min(100vw - 16px, 100%);
+                margin: 10px auto 24px;
+                gap: 16px;
+            }
+
+            .sidebar,
+            .hero,
+            section {
+                padding: 20px;
+                border-radius: 22px;
+            }
+
+            h1 {
+                font-size: 2.45rem;
+            }
+
+            table,
+            thead,
+            tbody,
+            tr,
+            th,
+            td {
+                display: block;
+                width: 100%;
+            }
+
+            thead {
+                display: none;
+            }
+
+            tr {
+                border-bottom: 1px solid var(--line);
+            }
+
+            td {
+                padding: 10px 0;
+            }
+        }
+
+        @media print {
+            body {
+                background: #fff;
+            }
+
+            .layout {
+                width: 100%;
+                margin: 0;
+                display: block;
+            }
+
+            .sidebar {
+                display: none;
+            }
+
+            .hero,
+            section {
+                box-shadow: none;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <h2>阅读导航</h2>
+            <p>这份教程写给“软件背景强、硬件背景弱”的开发者。你不需要先成为硬件专家，先把开发路径跑通，再逐步补硬件认知。</p>
+            <ul class="toc">
+                <li><a href="#project">项目概述</a></li>
+                <li><a href="#mapping">Android 到固件的概念映射</a></li>
+                <li><a href="#structure">仓库怎么读</a></li>
+                <li><a href="#environment">开发环境</a></li>
+                <li><a href="#bringup">第一次 bring-up</a></li>
+                <li><a href="#workflow">日常开发工作流</a></li>
+                <li><a href="#tasks">你最适合先做的功能</a></li>
+                <li><a href="#debug">调试方法论</a></li>
+                <li><a href="#gaps">当前项目的真实边界</a></li>
+                <li><a href="#path">建议学习路径</a></li>
+                <li><a href="#faq">常见问题</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <header class="hero">
+                <div class="eyebrow">23AB_02 / nRF54L15 / Zephyr / 面向 Android 开发者</div>
+                <h1>从 Android 到 23AB 固件开发</h1>
+                <p>
+                    这个项目本质上是在做一个小型实时嵌入式系统：主控是 nRF54L15，外设有 BLE、NFC、IMU、PDM 麦克风、电量计、LED，
+                    软件栈是 nRF Connect SDK + Zephyr。对熟悉 Android 的开发者来说，最重要的不是先学所有硬件细节，
+                    而是先建立一套“等价理解”：什么是固件入口、什么是板级配置、什么是日志、怎么烧录、怎么观察行为、怎么定位问题。
+                </p>
+                <div class="pill-row">
+                    <span class="pill blue">构建入口：<code>./build.sh</code></span>
+                    <span class="pill teal">日志入口：RTT，不是 UART</span>
+                    <span class="pill amber">当前最重要的能力：bring-up 与分层调试</span>
+                </div>
+            </header>
+
+            <section id="project">
+                <h2>项目概述</h2>
+                <p>
+                    ARCH BEAD 是一个小型智能硬件固件项目。它不是传统 App 项目，也不是单片机 demo，而是一个带多外设、多状态、多调试入口的产品级固件雏形。
+                    当前主板是 <code>23AB_02</code>，主控是 <code>nRF54L15</code>。代码里已经接入 BLE、NFC、LED、IMU、PDM 麦克风、电量计以及应用状态机，
+                    但不是所有硬件能力都已经“完全闭环”。
+                </p>
+                <div class="grid three-col">
+                    <article class="card">
+                        <span class="label blue">系统目标</span>
+                        <strong>把一个多传感器小设备跑起来</strong>
+                        <p>你要让板子能编译、能烧录、能输出 RTT 日志，并逐步确认 BLE、NFC、IMU、麦克风等行为。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label teal">软件形态</span>
+                        <strong>不是“页面驱动”，而是“主循环 + 外设驱动 + 状态机”</strong>
+                        <p>入口在 <code>firmware/src/main.c</code>，周期任务按 10ms / 60s 节奏运行，和 Android 的事件驱动模型不完全一样。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label amber">当前状态</span>
+                        <strong>适合做开发调试，不适合对所有硬件模块下产品级结论</strong>
+                        <p>构建链已经通，但 LP6248、4054、NU1680 等模块仍有资料或板级观测缺口。</p>
+                    </article>
+                </div>
+                <div class="callout warn">
+                    这个仓库里存在“新代码”和“旧文档”并存的情况。学习时请优先相信当前代码、<code>firmware/README.md</code>、
+                    <code>README_MODULES.md</code>、以及最新的 bring-up 文档，而不是所有旧报告里的历史表述。
+                </div>
+            </section>
+
+            <section id="mapping">
+                <h2>Android 到固件的概念映射</h2>
+                <p>如果你会 Android，下面这张表能帮你很快跨过去。不要把固件想得神秘，它只是抽象层更靠近硬件。</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Android 里的东西</th>
+                            <th>在这个固件项目里的对应物</th>
+                            <th>你应该怎么理解</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Application / 进程入口</td>
+                            <td><code>firmware/src/main.c</code></td>
+                            <td>这里负责启动、初始化模块、进入主循环，等价于“整个系统从哪里开始跑”。</td>
+                        </tr>
+                        <tr>
+                            <td>Logcat</td>
+                            <td>RTT 日志</td>
+                            <td>你平时看 <code>adb logcat</code>，这里看 <code>JLinkRTTViewer</code> / <code>JLinkRTTClient</code>。</td>
+                        </tr>
+                        <tr>
+                            <td>Gradle + Manifest + productFlavors</td>
+                            <td><code>build.sh</code> + <code>prj.conf</code> + Devicetree + board 定义</td>
+                            <td>应用配置、能力开关、目标板差异不在一个文件里，而是分散在 Kconfig 和 DTS 里。</td>
+                        </tr>
+                        <tr>
+                            <td>HAL / 系统服务</td>
+                            <td><code>src/drivers/</code> + <code>src/services/</code></td>
+                            <td>驱动更像 HAL，service 更像封装业务含义的系统服务。</td>
+                        </tr>
+                        <tr>
+                            <td>安装 APK</td>
+                            <td><code>west flash</code> 烧录</td>
+                            <td>不是部署到虚拟机，而是把二进制写入板子 Flash。</td>
+                        </tr>
+                        <tr>
+                            <td>Instrumentation test / 设备测试</td>
+                            <td>HIL bring-up</td>
+                            <td>当前主要是手工 Hardware-in-the-loop，未来可以慢慢自动化。</td>
+                        </tr>
+                        <tr>
+                            <td>定时任务 / Handler / WorkManager</td>
+                            <td>主循环 tick</td>
+                            <td>这里没有 Activity 生命周期，但有固定节奏轮询和状态推进。</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="callout">
+                    你最该迁移的能力其实不是“写 C”，而是“建立模块边界、看日志、做分层调试、先跑通最短闭环”。这几件事你在 Android 里已经会了。
+                </div>
+            </section>
+
+            <section id="structure">
+                <h2>仓库怎么读</h2>
+                <p>不要从细碎驱动开始迷路。推荐按“入口 → 板级 → 驱动 → 服务 → 状态机 → 测试/文档”的顺序看。</p>
+                <div class="grid two-col">
+                    <article class="card">
+                        <span class="label blue">第一层</span>
+                        <strong>先看项目入口和开发入口</strong>
+                        <ul>
+                            <li><code>build.sh</code>：最稳的构建入口</li>
+                            <li><code>firmware/README.md</code>：当前构建、烧录、RTT、bring-up 入口</li>
+                            <li><code>firmware/src/main.c</code>：真实启动顺序与周期逻辑</li>
+                        </ul>
+                    </article>
+                    <article class="card">
+                        <span class="label teal">第二层</span>
+                        <strong>再看板级与引脚</strong>
+                        <ul>
+                            <li><code>firmware/boards/arm/cb23_nrf54l15/...</code></li>
+                            <li><code>docs/hardware/23AB_02_circuit_analysis.md</code></li>
+                            <li><code>docs/hardware/23AB_02_PIN_MAPPING_GUIDE.md</code></li>
+                        </ul>
+                    </article>
+                    <article class="card">
+                        <span class="label amber">第三层</span>
+                        <strong>然后看驱动和服务怎么分工</strong>
+                        <ul>
+                            <li><code>src/drivers/</code>：更靠近寄存器和总线</li>
+                            <li><code>src/services/</code>：面向业务语义</li>
+                            <li><code>src/app/</code>：状态机、自检和应用逻辑</li>
+                        </ul>
+                    </article>
+                    <article class="card">
+                        <span class="label red">第四层</span>
+                        <strong>最后看测试与调试资料</strong>
+                        <ul>
+                            <li><code>firmware/tests/static/</code>：静态校验</li>
+                            <li><code>firmware/tests/unit/</code>：host 单测</li>
+                            <li><code>firmware/tests/hil/README.md</code>：真机 bring-up 基线</li>
+                        </ul>
+                    </article>
+                </div>
+
+                <h3>你应该先打开哪些文件</h3>
+                <ol>
+                    <li><code>firmware/README.md</code></li>
+                    <li><code>README_MODULES.md</code></li>
+                    <li><code>firmware/src/main.c</code></li>
+                    <li><code>firmware/src/app/board_self_test.c</code></li>
+                    <li><code>docs/hardware/23AB_02_BRINGUP_DEBUG_GUIDE.html</code></li>
+                </ol>
+            </section>
+
+            <section id="environment">
+                <h2>开发环境怎么搭</h2>
+                <p>这里最容易踩坑的是：你以为像 Android 一样“IDE 打开就能跑”，但实际上 Zephyr/NCS 更依赖环境变量、工具链和目标板配置。</p>
+
+                <h3>最小工作集</h3>
+                <ul>
+                    <li>nRF Connect SDK / Zephyr 环境</li>
+                    <li>GNU Arm 工具链</li>
+                    <li>J-Link / SWD 调试器</li>
+                    <li>RTT 查看工具</li>
+                    <li>手机调试工具：nRF Connect、带 NFC 的手机</li>
+                </ul>
+
+                <h3>最重要的三个命令</h3>
+                <pre><code>./build.sh
+./build.sh --pristine
+west flash -d build/firmware</code></pre>
+
+                <h3>最重要的两个日志入口</h3>
+                <pre><code>JLinkRTTViewer
+JLinkRTTClient</code></pre>
+
+                <div class="callout warn">
+                    这个项目当前评审板使用 RTT，而不是 UART。不要沿用旧串口教程，否则你会在最开始就怀疑“为什么板子没输出”。其实是看错了日志通道。
+                </div>
+            </section>
+
+            <section id="bringup">
+                <h2>第一次 bring-up：你第一天该怎么做</h2>
+                <p>第一次目标不是“把全部功能验证完”，而是建立一条稳定的开发闭环：能编译、能烧录、能看到日志、能确认几个关键模块活着。</p>
+
+                <ol class="step-list">
+                    <li>
+                        先构建，不要直接改代码。执行 <code>./build.sh --pristine</code>，确保环境和工程本身是通的。
+                    </li>
+                    <li>
+                        烧录到板子：<code>west flash -d build/firmware</code>。
+                    </li>
+                    <li>
+                        打开 RTT，保存完整开机日志。以后排障时，第一份 RTT 日志就是你的“现场证据”。
+                    </li>
+                    <li>
+                        关注自检输出。当前自检只看两个点：<code>mic_init()</code> 和 <code>fuel_gauge_init()</code>。
+                    </li>
+                    <li>
+                        看后续初始化是否出现 <code>[BOOT] Initializing BLE services</code> 和 <code>[BOOT] BMI1720 chip ID: 0x1B</code>。
+                    </li>
+                    <li>
+                        用手机确认 BLE 广播是否能看到 <code>ARCH_BEAD</code>。
+                    </li>
+                    <li>
+                        用手机贴 NFC，确认是否能读到默认消息 <code>ARCH_BEAD v1.0.0</code>。
+                    </li>
+                </ol>
+
+                <h3>你会看到什么样的日志</h3>
+                <pre><code>[TEST] Starting board self-test...
+[TEST] mic pass
+[TEST] fuel gauge pass
+[BOOT] Initializing BLE services
+[BOOT] BMI1720 chip ID: 0x1B</code></pre>
+
+                <h3>如果自检失败</h3>
+                <p>
+                    当前实现会进入 safe mode，红灯闪烁。这和 Android 上“抛异常继续看 logcat”不一样。这里一旦失败，系统可能不再往后推进，
+                    所以你必须先拿到失败前最后几行 RTT。
+                </p>
+            </section>
+
+            <section id="workflow">
+                <h2>日常开发工作流</h2>
+                <p>把固件开发当成四层问题处理，比“盯着某个驱动硬改”更高效。</p>
+                <div class="grid two-col">
+                    <article class="card">
+                        <span class="label blue">1. 构建层</span>
+                        <strong>先确认工程能不能出产物</strong>
+                        <p>只要有 DTS、Kconfig、board 改动，先跑 <code>./build.sh --pristine</code>。不要在构建失败时跳进业务逻辑排查。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label teal">2. 启动层</span>
+                        <strong>再确认板子有没有启动到主循环</strong>
+                        <p>看 RTT，自检在哪里停，是否进入 safe mode，BLE/NFC/IMU 初始化有没有继续发生。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label amber">3. 外设层</span>
+                        <strong>然后确认某个总线或外设能否通信</strong>
+                        <p>这里开始看 I2C、PDM、NFC、GPIO 映射。很多问题不是业务 bug，而是板级连接不可观测或寄存器语义未确认。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label red">4. 行为层</span>
+                        <strong>最后再看“功能是否符合预期”</strong>
+                        <p>比如 BLE 特征值内容对不对、LED 效果对不对、采样周期合不合理。这一层必须建立在前面三层正常之上。</p>
+                    </article>
+                </div>
+            </section>
+
+            <section id="tasks">
+                <h2>作为 Android 开发者，你最适合先做哪些任务</h2>
+                <p>一开始不要去碰最硬核的硬件闭环问题。优先做那些“软件边界清晰、对硬件依赖适中”的任务，容易建立信心。</p>
+
+                <div class="grid three-col">
+                    <article class="card">
+                        <span class="label blue">推荐任务 1</span>
+                        <strong>改 BLE 数据与调试体验</strong>
+                        <p>这是最像 App 开发的部分。你可以从 <code>src/services/ble_*.c</code> 入手，改 GATT 数据结构、命令回调、日志输出。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label teal">推荐任务 2</span>
+                        <strong>改 LED 表达与状态反馈</strong>
+                        <p>你可以把 LED 当成“无屏 UI”。这和 Android 调整 UI 状态、交互反馈很像，只是输出对象从 View 变成了灯效。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label amber">推荐任务 3</span>
+                        <strong>补 bring-up / HIL 文档和验证脚本</strong>
+                        <p>这非常适合软件工程师：把手工流程整理成清单、脚本、日志模板，让别人更容易复现。</p>
+                    </article>
+                </div>
+
+                <h3>暂时不建议你一上来就硬碰的点</h3>
+                <ul>
+                    <li>LP6248 电量寄存器校准：需要数据手册与实测。</li>
+                    <li>4054 充电状态闭环：当前板子状态脚没接到 MCU。</li>
+                    <li>NU1680 遥测：当前 DTS 里 <code>i2c22</code> 是 disabled。</li>
+                </ul>
+            </section>
+
+            <section id="debug">
+                <h2>调试方法论</h2>
+                <p>对软件开发者来说，最危险的误区是“看见一个现象，就直接改代码”。在硬件相关项目里，这会让你迷失得更快。</p>
+
+                <h3>调试顺序</h3>
+                <ol>
+                    <li>先问：这是构建问题、启动问题、外设问题，还是行为问题？</li>
+                    <li>先拿日志证据，再决定改哪里。</li>
+                    <li>优先定位“哪一层先坏掉”，不要一上来改业务逻辑。</li>
+                    <li>能证明板级不可观测的，就不要继续在软件里猜。</li>
+                </ol>
+
+                <h3>你最常见的三类问题</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>现象</th>
+                            <th>优先排查</th>
+                            <th>常见根因</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>编译失败</td>
+                            <td>DTS / Kconfig / 工具链</td>
+                            <td>环境变量、board 定义、配置冲突</td>
+                        </tr>
+                        <tr>
+                            <td>板子没继续启动</td>
+                            <td>RTT 最后几行日志 + 自检</td>
+                            <td>麦克风初始化失败、早期启动路径异常</td>
+                        </tr>
+                        <tr>
+                            <td>功能看起来“有接口但没数据”</td>
+                            <td>先确认板级是否真的可观测</td>
+                            <td>当前板型没有把状态线或总线接到 MCU</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="callout danger">
+                    在这个项目里，“代码里有函数”和“硬件上真的能观测到”不是一回事。尤其是充电、无线充电、电量计，必须先确认板级和资料前提成立。
+                </div>
+            </section>
+
+            <section id="gaps">
+                <h2>当前项目的真实边界</h2>
+                <p>这是你做判断时最重要的一页。知道边界，才能知道什么值得现在做，什么不该现在赌。</p>
+
+                <div class="grid three-col">
+                    <article class="card">
+                        <span class="label blue">已经比较稳</span>
+                        <strong>构建链、板级引脚、RTT、BLE/NFC/IMU/PDM 启动路径</strong>
+                        <p>这些已经足够支撑你做开发调试、文档整理、部分功能增强。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label amber">部分可靠</span>
+                        <strong>BLE 行为、NFC 可读性、IMU 真机行为</strong>
+                        <p>代码路径通了，但真机表现仍需要设备与手机联调证据。</p>
+                    </article>
+                    <article class="card">
+                        <span class="label red">不要过度承诺</span>
+                        <strong>LP6248、4054、NU1680 相关结论</strong>
+                        <p>这些模块不是“完全不可做”，而是当前资料或板级观测条件不够，必须谨慎表述。</p>
+                    </article>
+                </div>
+
+                <h3>你应该把哪些文件当作真实信息源</h3>
+                <ul>
+                    <li><code>firmware/src/main.c</code>：真实启动顺序</li>
+                    <li><code>firmware/src/app/board_self_test.c</code>：真实自检范围</li>
+                    <li><code>firmware/README.md</code>：当前 build / flash / RTT 入口</li>
+                    <li><code>README_MODULES.md</code>：模块当前真实状态</li>
+                    <li><code>docs/hardware/23AB_02_BRINGUP_DEBUG_GUIDE.html</code>：真机调试基线</li>
+                </ul>
+            </section>
+
+            <section id="path">
+                <h2>建议学习路径：给新手的 7 天节奏</h2>
+                <ol class="step-list">
+                    <li>
+                        第 1 天：把仓库结构看懂，能解释 <code>main.c</code>、<code>drivers</code>、<code>services</code>、<code>app</code> 分别做什么。
+                    </li>
+                    <li>
+                        第 2 天：成功跑通 <code>./build.sh --pristine</code>、<code>west flash</code>、RTT 读日志。
+                    </li>
+                    <li>
+                        第 3 天：按 bring-up 文档完成一次真机记录，确认 BLE 广播、NFC 贴靠、IMU chip ID。
+                    </li>
+                    <li>
+                        第 4 天：做一个软件友好的小改动，例如补日志、改 LED 状态反馈、改 BLE 状态上报字段。
+                    </li>
+                    <li>
+                        第 5 天：把你做的小改动与真机验证流程串起来，形成“改动 → 构建 → 烧录 → RTT → 手机联调”的完整闭环。
+                    </li>
+                    <li>
+                        第 6 天：开始理解一个具体驱动，比如 BMI1720 或 NFC，建立“总线 → 驱动 → service → app”的完整链路感。
+                    </li>
+                    <li>
+                        第 7 天：再决定要不要深入硬件闭环问题，比如 LP6248、充电状态或无线充电观测。
+                    </li>
+                </ol>
+            </section>
+
+            <section id="faq">
+                <h2>常见问题</h2>
+
+                <h3>1. 我不会硬件，能不能先做事？</h3>
+                <p>能。你完全可以先从 build、日志、BLE、文档、验证流程做起。硬件知识会在你调试某条链路时自然补齐。</p>
+
+                <h3>2. 为什么我不能像 Android 一样直接“看输出就下结论”？</h3>
+                <p>因为这里很多输出本身依赖板级是否可观测。比如 charger / wireless 相关日志，在当前板子上更接近默认回退值，不是硬件真相。</p>
+
+                <h3>3. 我应该学 C 还是先学硬件？</h3>
+                <p>都要，但顺序上先学“怎么看这个项目里的 C 代码”，再针对你碰到的模块补对应的硬件知识。不要一口气学完整个硬件体系。</p>
+
+                <h3>4. 这个项目最像 Android 里的哪类工作？</h3>
+                <p>最像“系统应用 + HAL + 设备联调”的混合体。你既要写逻辑，也要面对设备状态和底层接口。</p>
+
+                <h3>5. 我下一步最值得做什么？</h3>
+                <p>把一次完整 bring-up 跑通，并能独立解释 RTT 日志里每一段在证明什么。这比盲目加功能更重要。</p>
+
+                <div class="footer-note">
+                    相关资料：<span class="path">firmware/README.md</span>、<span class="path">README_MODULES.md</span>、
+                    <span class="path">docs/hardware/23AB_02_BRINGUP_DEBUG_GUIDE.html</span>、
+                    <span class="path">firmware/tests/hil/README.md</span>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
