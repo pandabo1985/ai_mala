@@ -322,17 +322,35 @@
 
         .map {
             display: grid;
-            grid-template-columns: 1fr 1.2fr 1fr;
-            gap: 12px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
             margin-top: 20px;
         }
 
         .map-box {
+            position: relative;
             padding: 16px;
             border-radius: 18px;
             color: #fffdf7;
             background: linear-gradient(150deg, #1a2a32, #263b3a);
-            min-height: 118px;
+            min-height: 166px;
+        }
+
+        .map-box:not(:last-child)::after {
+            content: "→";
+            position: absolute;
+            right: -16px;
+            top: 50%;
+            z-index: 1;
+            width: 28px;
+            height: 28px;
+            display: grid;
+            place-items: center;
+            border-radius: 999px;
+            color: #17232a;
+            background: #f8c067;
+            font-weight: 950;
+            transform: translateY(-50%);
         }
 
         .map-box b {
@@ -341,12 +359,15 @@
             color: #f8c067;
         }
 
-        .arrow {
-            display: grid;
-            place-items: center;
-            color: var(--muted);
-            font-weight: 900;
-            letter-spacing: 0.08em;
+        .map-step {
+            display: inline-block;
+            margin-bottom: 10px;
+            padding: 5px 9px;
+            border-radius: 999px;
+            color: #17232a;
+            background: #f8c067;
+            font-weight: 950;
+            font-size: 0.78rem;
         }
 
         code,
@@ -539,7 +560,7 @@
                 grid-template-columns: 1fr;
             }
 
-            .arrow {
+            .map-box:not(:last-child)::after {
                 display: none;
             }
         }
@@ -625,13 +646,10 @@
                 </div>
 
                 <div class="map">
-                    <div class="map-box"><b>硬件世界</b>nRF54L15、BMI1720、MSM261、LP6248、LED、NFC、4054、NU1680。</div>
-                    <div class="arrow">配置连接</div>
-                    <div class="map-box"><b>DeviceTree / Kconfig</b>DTS 描述引脚和外设，Kconfig/prj.conf 控制功能是否打开。</div>
-                    <div class="arrow">生成编译信息</div>
-                    <div class="map-box"><b>驱动和服务</b>drivers 直接碰硬件，services 把硬件封装成业务能力。</div>
-                    <div class="arrow">驱动应用</div>
-                    <div class="map-box"><b>应用状态机</b>IDLE、CONFIRM、RECORDING、FINISHING、EXPORT。</div>
+                    <div class="map-box"><span class="map-step">1 硬件世界</span><b>真实器件和引脚</b>nRF54L15、BMI1720、MSM261、LP6248、LED、NFC、4054、NU1680。</div>
+                    <div class="map-box"><span class="map-step">2 配置映射</span><b>DeviceTree / Kconfig</b>DTS 把真实引脚和外设映射成 Zephyr 节点；Kconfig/prj.conf 决定功能是否打开。</div>
+                    <div class="map-box"><span class="map-step">3 编译生成</span><b>autoconf.h / devicetree_generated.h</b>构建时生成 C 代码可用的配置宏和设备树宏，驱动通过这些宏拿到设备。</div>
+                    <div class="map-box"><span class="map-step">4 驱动到应用</span><b>drivers -> services -> app</b>drivers 直接碰硬件，services 封装成业务能力，app_state_machine 驱动业务状态。</div>
                 </div>
             </section>
 
