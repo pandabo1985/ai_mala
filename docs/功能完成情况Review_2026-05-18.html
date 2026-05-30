@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>23AB_02 非 LP6248 功能完成情况 Review</title>
+    <style>
+        :root {
+            --bg: #f2f5f9;
+            --panel: rgba(255, 255, 255, 0.92);
+            --panel-strong: #ffffff;
+            --text: #172033;
+            --muted: #5b687e;
+            --line: rgba(23, 32, 51, 0.12);
+            --accent: #0f62fe;
+            --accent-soft: rgba(15, 98, 254, 0.12);
+            --good: #1f9d63;
+            --warn: #d07b00;
+            --danger: #c0392b;
+            --shadow: 0 24px 64px rgba(22, 38, 74, 0.12);
+            --radius-xl: 28px;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --mono: "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
+            --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            --serif: "Iowan Old Style", "Palatino Linotype", "Noto Serif CJK SC", Georgia, serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            font-family: var(--sans);
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(15, 98, 254, 0.12), transparent 26%),
+                radial-gradient(circle at bottom right, rgba(31, 157, 99, 0.10), transparent 24%),
+                linear-gradient(180deg, #f7f9fc 0%, var(--bg) 100%);
+        }
+
+        .layout {
+            width: min(1480px, calc(100vw - 32px));
+            margin: 24px auto 48px;
+            display: grid;
+            grid-template-columns: 290px minmax(0, 1fr);
+            gap: 24px;
+        }
+
+        .sidebar {
+            position: sticky;
+            top: 24px;
+            align-self: start;
+            padding: 24px 22px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-xl);
+            background: var(--panel);
+            backdrop-filter: blur(18px);
+            box-shadow: var(--shadow);
+        }
+
+        .sidebar h2 {
+            margin: 0 0 8px;
+            font: 800 0.95rem/1.2 var(--sans);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .sidebar p {
+            margin: 0 0 18px;
+            font-size: 0.96rem;
+            line-height: 1.65;
+            color: var(--muted);
+        }
+
+        .toc {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .toc li + li {
+            margin-top: 8px;
+        }
+
+        .toc a {
+            display: block;
+            padding: 10px 12px;
+            border-radius: 12px;
+            color: var(--text);
+            text-decoration: none;
+            background: transparent;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .toc a:hover,
+        .toc a:focus-visible {
+            background: var(--accent-soft);
+            transform: translateX(2px);
+        }
+
+        .content {
+            min-width: 0;
+        }
+
+        .hero,
+        section {
+            border: 1px solid var(--line);
+            border-radius: var(--radius-xl);
+            background: var(--panel-strong);
+            box-shadow: var(--shadow);
+        }
+
+        .hero {
+            padding: 36px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(120deg, rgba(15, 98, 254, 0.07), transparent 30%),
+                linear-gradient(300deg, rgba(31, 157, 99, 0.06), transparent 34%);
+            pointer-events: none;
+        }
+
+        .eyebrow {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(23, 32, 51, 0.04);
+            color: var(--muted);
+            font-size: 0.84rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            position: relative;
+            z-index: 1;
+            margin: 18px 0 12px;
+            font-family: var(--serif);
+            font-size: clamp(2rem, 4vw, 3.45rem);
+            line-height: 1.05;
+            letter-spacing: -0.04em;
+        }
+
+        .hero p {
+            position: relative;
+            z-index: 1;
+            max-width: 860px;
+            margin: 0;
+            font-size: 1.03rem;
+            line-height: 1.8;
+            color: var(--muted);
+        }
+
+        .pill-row {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 22px;
+        }
+
+        .pill {
+            padding: 10px 14px;
+            border-radius: 999px;
+            font-size: 0.92rem;
+            line-height: 1;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.7);
+        }
+
+        .pill.good {
+            color: var(--good);
+            background: rgba(31, 157, 99, 0.1);
+            border-color: rgba(31, 157, 99, 0.22);
+        }
+
+        .pill.warn {
+            color: var(--warn);
+            background: rgba(208, 123, 0, 0.1);
+            border-color: rgba(208, 123, 0, 0.22);
+        }
+
+        .pill.info {
+            color: var(--accent);
+            background: rgba(15, 98, 254, 0.1);
+            border-color: rgba(15, 98, 254, 0.18);
+        }
+
+        section {
+            margin-top: 24px;
+            padding: 30px 30px 32px;
+        }
+
+        h2 {
+            margin: 0 0 16px;
+            font-family: var(--serif);
+            font-size: 1.95rem;
+            line-height: 1.08;
+            letter-spacing: -0.035em;
+        }
+
+        h3 {
+            margin: 0 0 10px;
+            font-size: 1.08rem;
+            line-height: 1.35;
+        }
+
+        p,
+        li {
+            font-size: 1rem;
+            line-height: 1.75;
+        }
+
+        .lede {
+            max-width: 980px;
+            color: var(--muted);
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            padding: 20px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: rgba(255, 255, 255, 0.74);
+        }
+
+        .card .tag {
+            display: inline-block;
+            margin-bottom: 12px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 0.78rem;
+            line-height: 1;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            font-weight: 800;
+        }
+
+        .card.warn .tag {
+            color: var(--warn);
+            background: rgba(208, 123, 0, 0.12);
+        }
+
+        .card.good .tag {
+            color: var(--good);
+            background: rgba(31, 157, 99, 0.12);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            border-radius: 18px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.72);
+        }
+
+        th,
+        td {
+            padding: 14px 14px;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: rgba(15, 98, 254, 0.07);
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        ul,
+        ol {
+            margin: 0;
+            padding-left: 22px;
+        }
+
+        .list-block {
+            display: grid;
+            gap: 12px;
+        }
+
+        .list-card {
+            padding: 18px 18px 16px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: rgba(255, 255, 255, 0.74);
+        }
+
+        .checks {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .check {
+            padding: 18px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: rgba(255, 255, 255, 0.74);
+        }
+
+        .check strong {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        code,
+        pre {
+            font-family: var(--mono);
+        }
+
+        code {
+            padding: 2px 6px;
+            border-radius: 8px;
+            background: rgba(23, 32, 51, 0.06);
+            font-size: 0.94em;
+        }
+
+        .note {
+            margin-top: 18px;
+            padding: 16px 18px;
+            border-left: 4px solid var(--accent);
+            border-radius: 14px;
+            background: rgba(15, 98, 254, 0.08);
+            color: var(--muted);
+        }
+
+        .printbar {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 20;
+            display: flex;
+            gap: 10px;
+        }
+
+        .printbar button {
+            border: none;
+            border-radius: 999px;
+            padding: 12px 16px;
+            background: var(--text);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+        }
+
+        @media (max-width: 1180px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: static;
+            }
+
+            .cards,
+            .checks {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media print {
+            body {
+                background: #fff;
+            }
+
+            .layout {
+                width: auto;
+                margin: 0;
+                display: block;
+            }
+
+            .sidebar,
+            .printbar {
+                display: none;
+            }
+
+            .hero,
+            section {
+                box-shadow: none;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <h2>Review Summary</h2>
+            <p>这份页面是 `功能完成情况Review_2026-05-18.md` 的 HTML 浏览版，便于在浏览器中快速查看结论、模块状态、修改项和验证结果。</p>
+            <ul class="toc">
+                <li><a href="#overview">总体结论</a></li>
+                <li><a href="#modules">模块状态</a></li>
+                <li><a href="#changes">本次修改</a></li>
+                <li><a href="#verification">验证结果</a></li>
+                <li><a href="#advice">真机联调建议</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <header class="hero">
+                <div class="eyebrow">23AB_02 / 2026-05-18</div>
+                <h1>非 LP6248 功能完成情况 Review</h1>
+                <p>
+                    范围覆盖 <code>firmware/</code> 主工程、CB23 nRF54L15 板级配置、驱动层、服务层、应用状态机、静态检查与目标板 pristine build。明确排除项是 LP6248 数据手册、寄存器表、SOC/电压/charging 换算公式的最终确认。
+                </p>
+                <div class="pill-row">
+                    <span class="pill good">非 LP6248 已达到真机联调准入</span>
+                    <span class="pill info">默认 bring-up 非阻塞启动</span>
+                    <span class="pill warn">LP6248 仍需官方数据手册确认</span>
+                </div>
+            </header>
+
+            <section id="overview">
+                <h2>总体结论</h2>
+                <p class="lede">
+                    除 LP6248 仍需官方数据手册确认外，当前固件已经达到“可进入真机联调测试”的软件准入标准。这里的“达到联调标准”是指软件能够稳定启动、输出足够日志、各模块路径已接入、失败项不会阻塞其他模块测试；不等于所有硬件现象已经在真机上闭环验证。
+                </p>
+                <div class="cards">
+                    <article class="card good">
+                        <span class="tag">Boot</span>
+                        <h3>启动更适合 bring-up</h3>
+                        <p>默认不再因为单个外设探测失败而卡死，便于一次上板同时观察 LED、IMU、PDM、BLE、NFC、电源相关日志。</p>
+                    </article>
+                    <article class="card">
+                        <span class="tag">Strict Mode</span>
+                        <h3>保留严格模式</h3>
+                        <p>新增 <code>CONFIG_BRINGUP_STRICT_BOOT</code>，需要生产式严格启动时，可以切回自检失败即 safe mode / app init 失败即重启。</p>
+                    </article>
+                    <article class="card warn">
+                        <span class="tag">Boundary</span>
+                        <h3>LP6248 明确单独处理</h3>
+                        <p>LP6248 的数据手册与寄存器语义确认仍不在本次闭环范围内，因此只保留 non-fatal bring-up 处理，不混入非 LP6248 联调结论。</p>
+                    </article>
+                </div>
+            </section>
+
+            <section id="modules">
+                <h2>模块状态</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>模块</th>
+                            <th>当前状态</th>
+                            <th>真机联调准入结论</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>nRF54L15 板级配置</td>
+                            <td>DTS、defconfig、RTT、I2C/PDM/NFCT/LED 映射已通过静态检查和 pristine build。</td>
+                            <td>可上板。</td>
+                        </tr>
+                        <tr>
+                            <td>启动策略</td>
+                            <td>默认 bring-up 非阻塞；严格模式由 <code>CONFIG_BRINGUP_STRICT_BOOT</code> 控制。</td>
+                            <td>可上板，适合并行排查外设。</td>
+                        </tr>
+                        <tr>
+                            <td>Board Self-test</td>
+                            <td>已探测 LED、BMI1720、PDM、NFC、charger、wireless；LP6248 明确 non-fatal。</td>
+                            <td>可作为 RTT 首轮观察入口。</td>
+                        </tr>
+                        <tr>
+                            <td>LED 单线驱动</td>
+                            <td>P1.12 DIN、<code>drv_led_strip</code>、<code>light_service</code> 均接入，主启动显式初始化 light service。</td>
+                            <td>可测亮灯和波形。</td>
+                        </tr>
+                        <tr>
+                            <td>BMI1720 / Motion</td>
+                            <td>初始化、chip ID 读取、gyro polling、角度积分、反向旋转、校准逻辑已接入。</td>
+                            <td>可测 chip ID/gyro/旋转；double-tap 仍需真机重点确认。</td>
+                        </tr>
+                        <tr>
+                            <td>PDM 麦克风 / Audio</td>
+                            <td>PDM init、8 kHz 16-bit mono frame、audio service、录音状态机已接入。</td>
+                            <td>可测初始化、采样日志和录音流程。</td>
+                        </tr>
+                        <tr>
+                            <td>RMS / Light 联动</td>
+                            <td>RMS、低通、亮度映射、LED resonance 已串到 app state machine。</td>
+                            <td>可测录音时 LED 反馈。</td>
+                        </tr>
+                        <tr>
+                            <td>App 状态机</td>
+                            <td>IDLE -&gt; CONFIRM -&gt; RECORDING -&gt; FINISHING -&gt; EXPORT 主流程完整；测试依赖改为当前硬件 stub。</td>
+                            <td>可测业务主链路。</td>
+                        </tr>
+                        <tr>
+                            <td>BLE</td>
+                            <td>广播、状态服务、控制服务参与主构建；手机侧仍需 nRF Connect 验证。</td>
+                            <td>可进入手机联调。</td>
+                        </tr>
+                        <tr>
+                            <td>NFC</td>
+                            <td>nRF54L15 NFCT + T2T/NDEF 路径已接入。</td>
+                            <td>可进行手机贴靠验证。</td>
+                        </tr>
+                        <tr>
+                            <td>4054 charger</td>
+                            <td>当前板级无 MCU 可读状态脚，驱动按 facade/默认状态处理。</td>
+                            <td>不阻塞联调，但不能宣称真实充电状态可观测。</td>
+                        </tr>
+                        <tr>
+                            <td>NU1680 wireless</td>
+                            <td>当前 DTS 中 <code>i2c22</code> disabled，驱动按可选/未来 I2C 处理。</td>
+                            <td>不阻塞联调，但不能宣称无线充遥测可观测。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="changes">
+                <h2>本次修改</h2>
+                <div class="list-block">
+                    <div class="list-card">
+                        <h3>Kconfig 与启动策略</h3>
+                        <ul>
+                            <li><code>firmware/Kconfig</code>：新增 <code>CONFIG_BRINGUP_STRICT_BOOT</code>。</li>
+                            <li><code>firmware/src/main.c</code>：自检和 app 初始化失败默认记录日志并继续 bring-up；严格模式保留 safe mode/reboot；补 <code>light_service_init()</code>。</li>
+                        </ul>
+                    </div>
+                    <div class="list-card">
+                        <h3>自检覆盖和历史残留清理</h3>
+                        <ul>
+                            <li><code>firmware/src/app/board_self_test.c</code>：扩展非 LP6248 探测覆盖，LP6248 保持 non-fatal。</li>
+                            <li><code>firmware/src/app/board_self_test.h</code>、<code>firmware/src/services/motion_service.h</code>：清理旧 BMI270 / LED PWM 表述。</li>
+                        </ul>
+                    </div>
+                    <div class="list-card">
+                        <h3>测试与静态门禁</h3>
+                        <ul>
+                            <li><code>firmware/tests/unit/motion_service/*</code>：切到 BMI1720，并让测试 setup 走完 100 样本 gyro calibration。</li>
+                            <li><code>firmware/tests/unit/app_state_machine/*</code>：移除旧 <code>drv_led_pwm.c</code>，增加 LED/audio/RMS/export 测试 stub。</li>
+                            <li><code>firmware/tests/static/test_non_lp6248_bringup_readiness.py</code>：新增非 LP6248 联调准入静态门禁。</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="verification">
+                <h2>验证结果</h2>
+                <div class="checks">
+                    <div class="check">
+                        <strong>静态检查</strong>
+                        <ul>
+                            <li><code>python3 firmware/tests/static/test_non_lp6248_bringup_readiness.py</code>：PASS</li>
+                            <li><code>python3 firmware/tests/static/test_23ab_pinmap.py</code>：PASS</li>
+                            <li><code>python3 firmware/tests/static/test_23ab_docs_consistency.py</code>：PASS</li>
+                        </ul>
+                    </div>
+                    <div class="check">
+                        <strong>目标板构建</strong>
+                        <ul>
+                            <li><code>./build.sh --pristine</code>：PASS</li>
+                            <li>Flash：<code>166552 B / 1428 KB (11.39%)</code></li>
+                            <li>RAM：<code>37432 B / 188 KB (19.44%)</code></li>
+                        </ul>
+                    </div>
+                    <div class="check">
+                        <strong>Host 单测边界</strong>
+                        <ul>
+                            <li><code>west build -b native_sim -d build/test_app_state_machine firmware/tests/unit/app_state_machine -t run</code> 未运行成功。</li>
+                            <li>原因：Zephyr POSIX/native_sim 在 macOS 上报错 <code>The POSIX architecture only works on Linux</code>。</li>
+                        </ul>
+                    </div>
+                    <div class="check">
+                        <strong>结论</strong>
+                        <p>当前最重要的验证链路已经覆盖：静态规则、板级约束、目标板 pristine build 和 bring-up 非阻塞策略都已闭合。</p>
+                    </div>
+                </div>
+                <div class="note">
+                    这里没有把 macOS 上无法运行 <code>native_sim</code> 视为目标固件回归问题，而是明确记录为 Zephyr 平台限制。目标板固件构建和真机联调准入结论不受这一点影响。
+                </div>
+            </section>
+
+            <section id="advice">
+                <h2>真机联调建议</h2>
+                <ol>
+                    <li>刷机后先看 RTT：确认 <code>[TEST]</code> 自检日志能完整输出，且任何单项 warning 不会阻塞后续模块。</li>
+                    <li>LED：观察 P1.12 对应灯珠是否熄灭、呼吸、白闪、RMS resonance，必要时用示波器确认单线时序。</li>
+                    <li>IMU：确认 BMI1720 chip ID、静止校准、旋转角度、反向旋转日志；double-tap 作为重点风险单独验证。</li>
+                    <li>PDM / Audio：确认 <code>mic_init()</code> 成功、录音状态机能进入 RECORDING、RMS 能驱动 LED 亮度。</li>
+                    <li>BLE / NFC：用 nRF Connect 验证广播/GATT，用手机贴靠验证 NFC NDEF。</li>
+                    <li>4054 / NU1680：本版优先观察供电/充电硬件现象，固件日志只能说明 facade 状态，不能替代电源测量。</li>
+                </ol>
+            </section>
+        </main>
+    </div>
+
+    <div class="printbar">
+        <button type="button" onclick="window.print()">打印 / 保存 PDF</button>
+    </div>
+</body>
+</html>

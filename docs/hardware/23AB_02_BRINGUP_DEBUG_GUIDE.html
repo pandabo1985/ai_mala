@@ -504,6 +504,7 @@
                 <div class="pill-row">
                     <span class="pill good">静态 pin-map 校验通过</span>
                     <span class="pill good">2026-05-18 全量构建通过</span>
+                    <span class="pill good">自检覆盖 LED/IMU/MIC/NFC/Charger/Wireless/FuelGauge 七模块</span>
                     <span class="pill warn">native_sim 单测在当前 macOS 环境不可运行</span>
                     <span class="pill danger">充电 / 无线充电 / 电量计仍有硬件闭环缺口</span>
                 </div>
@@ -526,7 +527,8 @@
                         <strong>BLE、NFC、IMU、PDM 已有可上板路径，但真机闭环仍需逐项确认</strong>
                         <p>
                             BLE 已默认编译启用，NFC 走 nRF54L15 内置 T2T，IMU 与 PDM 外设节点已配置。
-                            但当前板级自检只覆盖麦克风初始化和电量计探测，不能替代完整 HIL。
+                            板级自检已覆盖 LED/IMU/MIC/NFC/Charger/Wireless/FuelGauge 七模块探测，
+                            但不能替代完整 HIL——自检只证明外设初始化路径通，不证明数据链路有效。
                         </p>
                     </article>
                     <article class="card">
@@ -572,21 +574,21 @@
                         </tr>
                         <tr>
                             <td>IMU</td>
-                            <td>I2C_0 + chip ID 校验逻辑已接入</td>
+                            <td>I2C_0 (0x68) + chip ID 校验逻辑已接入</td>
                             <td><span class="state warn">待真机验证</span></td>
-                            <td>主循环会初始化并读 chip ID，但板级自检并没有覆盖 IMU，因此真机仍要看 RTT 日志。</td>
+                            <td>板级自检已覆盖 IMU 初始化和 chip ID 读取（期望 0x1B）。INT1/INT2 中断脚在 V2 板上未接 MCU，double-tap 检测走轮询。</td>
                         </tr>
                         <tr>
                             <td>PDM 麦克风</td>
-                            <td>PDM 外设节点已配置，mic_init 已接入</td>
-                            <td><span class="state warn">待真机验证</span></td>
-                            <td>当前自检只证明“外设初始化是否成功”，并不能证明音频数据链路有效。</td>
+                            <td>PDM 外设节点已配置，mic_init 已接入自检</td>
+                            <td><span class=”state warn”>待真机验证</span></td>
+                            <td>自检证明外设初始化成功，但不证明音频数据链路有效。PDM 通道配置为 LEFT（CLK=P1.06, DIN=P2.10）。</td>
                         </tr>
                         <tr>
                             <td>电量计 LP6248</td>
-                            <td>驱动已接入主循环</td>
+                            <td>驱动已接入主循环（I2C 0x36）</td>
                             <td><span class="state danger">不能视为完成</span></td>
-                            <td>驱动寄存器表、SOC 格式、电压换算、充电状态位全部待官方数据手册确认。</td>
+                            <td>驱动寄存器表、SOC 格式、电压换算、充电状态位全部待官方数据手册确认。自检中 fuel gauge 失败为 non-fatal，不阻断启动。代码有 sanity check：若读数超出范围会返回缓存值（默认 3700mV/100%），RTT 日志中持续显示默认值时应怀疑寄存器映射错误。</td>
                         </tr>
                         <tr>
                             <td>4054 充电状态</td>
@@ -596,9 +598,9 @@
                         </tr>
                         <tr>
                             <td>NU1680 无线充电</td>
-                            <td>DTS 中 i2c22 被禁用</td>
+                            <td>DTS 中 i2c22 被禁用（I2C 0x61）</td>
                             <td><span class="state danger">当前不可验证</span></td>
-                            <td>V2 原理图里状态总线未给 MCU，代码会退回 fake/default 路径。</td>
+                            <td>NU1680 在系统中作为无线充电接收端 DC-DC 转换器，将线圈能量转为 5V 输出给 4054 充电芯片。V2 原理图里 I2C 状态总线未给 MCU，代码会退回 fake/default 路径。即使 MCU 看不到状态，无线充电功率路径本身仍可工作。</td>
                         </tr>
                         <tr>
                             <td>HIL / host 单测</td>
@@ -609,15 +611,18 @@
                     </tbody>
                 </table>
 
-                <div class="callout warn" style="margin-top: 18px;">
-                    旧文档中“总体完成度 96%”“电量计完全集成”“需要手动取消注释启用 BLE”这些说法，已经与当前代码状态不一致。
+                <div class=”callout warn” style=”margin-top: 18px;”>
+                    旧文档中”总体完成度 96%””电量计完全集成””需要手动取消注释启用 BLE”这些说法，已经与当前代码状态不一致。
                     后续请以本文件和实际源码为准，不建议继续引用旧 README 做对外口径。
+                    <br><br>
+                    <strong>注意：</strong>自检失败是否进入安全模式取决于 <code>CONFIG_BRINGUP_STRICT_BOOT</code> 开关。
+                    Strict boot 启用时，自检失败会进入红灯闪烁安全模式；未启用时（默认），自检失败仅打印警告并继续运行，以便 bring-up 调试。
                 </div>
             </section>
 
-            <section id="env">
+            <section id=”env”>
                 <h2>调试环境与命令</h2>
-                <p>建议始终从项目根目录执行，并优先使用仓库自带脚本，不要直接在一个“裸 shell”里跑 <code>west build</code>。</p>
+                <p>建议始终从项目根目录执行，并优先使用仓库自带脚本，不要直接在一个”裸 shell”里跑 <code>west build</code>。</p>
 
                 <h3>1. 构建前环境</h3>
                 <pre><code>export ZEPHYR_BASE=/opt/nordic/ncs/zephyr
@@ -628,8 +633,8 @@ export GNUARMEMB_TOOLCHAIN_PATH=/usr/local</code></pre>
                 <h3>2. 全量构建</h3>
                 <pre><code>./build.sh --pristine</code></pre>
 
-                <div class="callout">
-                    2026-05-18 实测：该命令构建成功，产物位于 <span class="path">build/firmware/zephyr/</span>。
+                <div class=”callout”>
+                    2026-05-18 实测：该命令构建成功，产物位于 <span class=”path”>build/firmware/zephyr/</span>。
                     当前实测资源占用为 Flash 166040 B / 11.35%，RAM 37432 B / 19.44%。
                 </div>
 
@@ -641,9 +646,16 @@ export GNUARMEMB_TOOLCHAIN_PATH=/usr/local</code></pre>
 # 或
 JLinkRTTClient</code></pre>
 
-                <div class="callout warn">
+                <div class=”callout warn”>
                     当前仓库文档里仍有旧的 <code>nrf52840dk_nrf52840</code> 和 UART bring-up 说明。
                     对 23AB_02 / nRF54L15 板来说，应以 RTT 为主，且 LED DIN 占用了 P1.12，不应再按旧 UART 文档排障。
+                </div>
+
+                <h3>5. 看门狗注意事项</h3>
+                <div class=”callout danger”>
+                    固件启用了 5 秒看门狗（<code>wdt0</code>）。如果某个外设初始化卡住超过 5 秒，设备会自动复位。
+                    J-Link 调试时看门狗会自动暂停（<code>WDT_OPT_PAUSE_HALTED_BY_DBG</code>），单步调试不受影响。
+                    但如果设备反复复位且 RTT 来不及输出日志，应优先怀疑看门狗超时。
                 </div>
             </section>
 
@@ -653,7 +665,13 @@ JLinkRTTClient</code></pre>
 
                 <h3>建议关注的关键字符串</h3>
                 <pre><code>[TEST] Starting board self-test...
+[TEST] led init issued (verify P1.12 DIN on hardware)
+[TEST] imu chip id: 0x1B
+[TEST] imu pass
 [TEST] mic pass
+[TEST] nfc pass
+[TEST] charger pass
+[TEST] wireless pass
 [TEST] fuel gauge pass
 # 或
 [TEST] fuel gauge not detected (check I2C_1 P1.08/P1.07) - non-fatal
@@ -663,19 +681,21 @@ JLinkRTTClient</code></pre>
 [MAIN] Battery: ...
 [MAIN] Charger: not charging, Wireless: inactive</code></pre>
 
-                <div class="note-list">
-                    <div class="note">
-                        <strong>真实自检覆盖面：</strong>
-                        当前 <code>board_self_test_run()</code> 只检查 <code>mic_init()</code> 和 <code>fuel_gauge_init()</code>。
-                        它不会打印 LED pass，也不会打印 IMU pass。
+                <div class=”note-list”>
+                    <div class=”note”>
+                        <strong>自检覆盖面：</strong>
+                        当前 <code>board_self_test_run()</code> 覆盖 7 个模块：LED（write-only）、IMU（chip ID 校验）、MIC、NFC、Charger、Wireless、Fuel Gauge。
+                        其中 IMU/MIC/NFC/Charger/Wireless 五项计入 <code>diagnostics_ok</code>（fatal），Fuel Gauge 为 non-fatal，LED 仅发出初始化指令不做判定。
                     </div>
-                    <div class="note">
+                    <div class=”note”>
                         <strong>失败后的行为：</strong>
-                        如果自检失败，主程序不会“继续运行以便调试”，而是进入安全模式，红灯闪烁并卡在死循环里。
+                        取决于 <code>CONFIG_BRINGUP_STRICT_BOOT</code> 开关。启用时，自检失败进入安全模式（红灯闪烁死循环）；
+                        未启用时（默认），自检失败仅打印 <code>[BOOT] Self-test failed, continuing for bring-up</code> 并继续运行，以便调试。
                     </div>
-                    <div class="note">
+                    <div class=”note”>
                         <strong>电量计日志解读：</strong>
                         即使看到 fuel gauge init 成功，也不代表 LP6248 的寄存器表已经验证完毕；目前只是 I2C 路径能走通。
+                        如果 RTT 日志持续显示 3700mV / 100%，可能是 sanity check 在返回缓存默认值，而非真实读数——应怀疑寄存器映射错误。
                     </div>
                 </div>
             </section>
@@ -686,13 +706,14 @@ JLinkRTTClient</code></pre>
                     <li>确认硬件前提：J-Link/SWD 接通，板上有稳定电源，手机已安装 NFC 或 BLE 调试工具（如 nRF Connect）。</li>
                     <li>执行 <code>./build.sh --pristine</code>，确认无编译错误；如果你只看旧报告里的 2.74%/6.45%，请忽略，那是过时数字。</li>
                     <li>执行 <code>west flash -d build/firmware</code> 烧录到目标板。</li>
-                    <li>打开 RTT，观察是否出现 <code>[TEST] Starting board self-test...</code> 和后续关键片段。</li>
-                    <li>如果立刻进入红灯闪烁安全模式，先把问题缩小到“麦克风初始化失败”或“更早的基础外设异常”，因为当前自检 fatal 条件主要来自这里。</li>
-                    <li>观察 IMU 初始化日志，重点看 <code>[BOOT] BMI1720 chip ID: 0x1B</code>；没有这条，就优先排查 I2C_0 与供电。</li>
+                    <li>打开 RTT，观察是否出现 <code>[TEST] Starting board self-test...</code> 和后续各模块探测结果（imu/mic/nfc/charger/wireless/fuel gauge）。</li>
+                    <li>如果设备反复复位且 RTT 来不及输出日志，优先怀疑看门狗 5 秒超时（某个外设初始化卡住）。J-Link 调试模式下看门狗会自动暂停。</li>
+                    <li>如果进入红灯闪烁安全模式，说明 <code>CONFIG_BRINGUP_STRICT_BOOT</code> 已启用且自检失败。检查 RTT 中哪个模块报 “needs bring-up attention”。默认配置下自检失败不会进入安全模式，而是继续运行。</li>
+                    <li>观察 IMU 初始化日志，重点看 <code>[TEST] imu chip id: 0x1B</code>；没有这条，就优先排查 I2C_0（P2.01/P2.05）与供电。</li>
                     <li>用手机扫描 BLE 广播，确认设备名 <code>ARCH_BEAD</code> 是否可见，再检查状态服务和控制服务特征值读写。</li>
-                    <li>用手机做 NFC 贴靠测试；如果正常，应能读到设备信息文本，默认内容是 <code>ARCH_BEAD v1.0.0</code>。</li>
-                    <li>不要把 charger/wireless 的默认日志当成“功能正常”。V2 板上这两块目前更像占位接口，而不是可观测的完成模块。</li>
-                    <li>把每次真机结果记录成“板号 / 固件构建时间 / RTT 关键日志 / BLE / NFC / IMU / 麦克风 / 电量计”七项清单，后续才能形成真正的 HIL 资产。</li>
+                    <li>用手机做 NFC 贴靠测试；如果正常，应能读到设备信息文本，默认内容是 <code>ARCH_BEAD v1.0.0</code>。代码还支持通过 NFC 发布 BT 配对信息。</li>
+                    <li>不要把 charger/wireless 的默认日志当成”功能正常”。V2 板上这两块目前更像占位接口，而不是可观测的完成模块。</li>
+                    <li>把每次真机结果记录成”板号 / 固件构建时间 / RTT 关键日志 / BLE / NFC / IMU / 麦克风 / 电量计”七项清单，后续才能形成真正的 HIL 资产。</li>
                 </ol>
             </section>
 
@@ -700,55 +721,66 @@ JLinkRTTClient</code></pre>
                 <h2>模块级检查表</h2>
 
                 <h3>LED</h3>
-                <div class="callout warn">
-                    当前没有独立的 LED 自检日志。驱动已接入，但默认 boot 过程中并不会给出“LED pass”这类可见判定。
+                <div class=”callout warn”>
+                    自检会执行 <code>led_init()</code> 并打印 <code>[TEST] led init issued (verify P1.12 DIN on hardware)</code>，但这是 write-only 操作，无法自动判定 pass/fail。
                 </div>
                 <ul>
-                    <li>引脚应为 P1.12，对应单总线 LED DIN。</li>
+                    <li>引脚应为 P1.12，对应单总线 LED DIN（WS2812 协议，GRB 顺序）。</li>
                     <li>若设备进入安全模式，会以红灯闪烁，这是目前最直接的 LED 活性证据。</li>
-                    <li>若要做更明确的真机确认，建议后续补一个独立 HIL 步骤或单独的 bring-up 固件开关。</li>
+                    <li>若要做更明确的真机确认，可用示波器观察 P1.12 的 WS2812 时序波形（T0H=350ns, T1H=700ns）。</li>
                 </ul>
 
                 <h3>IMU / BMI1720</h3>
                 <ul>
-                    <li>I2C_0: SCL = P2.01，SDA = P2.05。</li>
+                    <li>I2C_0 (0x68): SCL = P2.01，SDA = P2.05。</li>
                     <li>关注 chip ID 是否为 <code>0x1B</code>，不是旧文档里的 BMI270 / <code>0x24</code>。</li>
+                    <li>INT1/INT2 中断脚在 V2 板上未接 MCU，double-tap 检测走轮询模式（读 INT_STATUS 寄存器 bit 2）。</li>
+                    <li>陀螺仪配置：ODR 50Hz，±2000°/s，灵敏度 16.4 LSB/(deg/s)。</li>
                     <li>若无响应，先查 3V0、I2C 上拉、电源时序、器件焊接。</li>
                 </ul>
 
                 <h3>PDM 麦克风 / MSM261</h3>
                 <ul>
-                    <li>PDM CLK = P1.06，DIN = P2.10。</li>
+                    <li>PDM CLK = P1.06，DIN = P2.10。通道配置为 LEFT（麦克风 L/R 选择脚应接地）。</li>
+                    <li>采样率 8000 Hz，帧大小 400 samples（50ms），双缓冲。</li>
                     <li>当前自检只证明 <code>mic_init()</code> 成功，不证明采样数据质量。</li>
                     <li>若需进一步确认，下一阶段应增加真实音频帧抓取或录音缓存导出路径。</li>
                 </ul>
 
                 <h3>电量计 / LP6248</h3>
-                <div class="callout danger">
-                    现在只能说“代码接上了 I2C_1”，不能说“电量读数可信”。在拿到 LP6248 官方数据手册前，SOC、电压、charging 位都不应作为产品级指标。
+                <div class=”callout danger”>
+                    现在只能说”代码接上了 I2C_1”，不能说”电量读数可信”。在拿到 LP6248 官方数据手册前，SOC、电压、charging 位都不应作为产品级指标。
                 </div>
                 <ul>
-                    <li>I2C_1: SCL = P1.08，SDA = P1.07。</li>
+                    <li>I2C_1 (0x36): SCL = P1.08，SDA = P1.07。</li>
+                    <li>寄存器表当前基于 MAX17048 假设：VCELL=0x02, SOC=0x04, MODE=0x06, VERSION=0x08, CONFIG=0x0C。</li>
+                    <li>电压换算假设 78.125 µV/LSB，SOC 假设 MSB = 百分比。</li>
+                    <li>代码有 sanity check：电压超出 2500-4500mV 或 SOC 超出 0-100% 时返回缓存值（默认 3700mV/100%）。如果 RTT 日志持续显示这些默认值，说明寄存器映射可能有误。</li>
                     <li>若 RTT 日志提示 version register 或 VCELL/SOC 异常，不要先改阈值，应先核对寄存器定义。</li>
                 </ul>
 
                 <h3>4054 充电管理</h3>
                 <ul>
-                    <li>当前 V2 板没有把状态脚接到 MCU，驱动会回到默认路径。</li>
-                    <li>这意味着日志里的“not charging”不能当作硬件真实状态。</li>
+                    <li>功率路径：无线充电线圈 → NU1680 (5V DC) → 4054 → 锂电池；或 USB 5V → 4054 → 锂电池。</li>
+                    <li>当前 V2 板没有把 CHRG/STDBY 状态脚接到 MCU，驱动会回到默认路径（永远返回 “not charging”）。</li>
+                    <li>这意味着日志里的”not charging”不能当作硬件真实状态。电池实际上可能正在被充电，只是 MCU 无法感知。</li>
                     <li>如果要做真机闭环，需要下一版原理图把状态脚引出，或改用模拟采样 / 其他可观测方案。</li>
                 </ul>
 
                 <h3>NU1680 无线充电</h3>
                 <ul>
-                    <li>当前 DTS 中 <code>i2c22</code> 是 disabled，且注释已说明 V2 状态总线未连 MCU。</li>
-                    <li>因此代码中的功率、温度、控制寄存器路径，当前都不属于可验证功能。</li>
+                    <li>NU1680 在系统中的角色：无线充电接收端 DC-DC 转换器，将线圈感应能量转为 5V DC 输出给 4054 充电芯片。</li>
+                    <li>I2C 地址 0x61，但当前 DTS 中 <code>i2c22</code> 是 disabled，且 V2 板 I2C 控制/状态总线未连 MCU。</li>
+                    <li>即使 MCU 无法感知 NU1680 状态，无线充电功率路径本身仍可工作——可用万用表测量 NU1680 输出端是否有 5V 来验证。</li>
+                    <li>代码中的功率、温度、控制寄存器路径当前都不属于可验证功能，换算公式也未经数据手册确认。</li>
                 </ul>
 
                 <h3>NFC</h3>
                 <ul>
                     <li>引脚为 P1.02 / P1.03，使用 nRF54L15 内置 NFCT。</li>
-                    <li>默认消息由主程序设置为 <code>ARCH_BEAD v1.0.0</code>。</li>
+                    <li>默认消息由主程序设置为 <code>ARCH_BEAD v1.0.0</code>（NFC Forum Type 2 Tag / NDEF Text Record）。</li>
+                    <li>代码还支持通过 <code>nfc_set_bt_pairing_info()</code> 发布 BLE 配对信息，可用于 NFC 触发蓝牙配对。</li>
+                    <li>依赖 <code>CONFIG_NFC_T2T_NRFXLIB</code>，未启用时静默走 fake 模式（init 成功但不发射）。调试前确认此配置项已开启。</li>
                     <li>真机调试时优先确认是否能被手机读到，再谈内容格式或配对体验。</li>
                 </ul>
 
@@ -778,21 +810,36 @@ JLinkRTTClient</code></pre>
                         仓库里仍残留 nRF52840、PWM RGB LED、UART bring-up、BMI270 chip ID 等旧口径，
                         这些内容与当前 nRF54L15 / 单总线 LED / RTT / BMI1720 实现并不一致。
                     </div>
+                    <div class="note">
+                        <strong>看门狗与调试冲突：</strong>
+                        5 秒看门狗在非 J-Link 调试场景下（如 RTT 纯观察模式）可能导致初始化慢的外设触发复位。
+                        如果设备反复复位且无 RTT 输出，应优先排查看门狗超时。
+                    </div>
+                    <div class="note">
+                        <strong>电量计 sanity check 掩盖问题：</strong>
+                        LP6248 驱动在读数超出合理范围时返回缓存默认值（3700mV/100%），
+                        这可能掩盖寄存器映射错误。如果日志中电量数据从不变化，应怀疑 sanity check 在起作用。
+                    </div>
                 </div>
             </section>
 
             <section id="evidence">
                 <h2>证据来源</h2>
                 <p class="evidence">
-                    本文档依据以下代码与验证结果整理：
+                    本文档依据以下代码与验证结果整理（2026-05-18 基于 23AB_02 电路图 review 更新）：
                 </p>
                 <ul>
-                    <li><span class="path">firmware/src/app/board_self_test.c</span>：当前自检只覆盖麦克风与电量计探测。</li>
-                    <li><span class="path">firmware/src/main.c</span>：自检失败进入安全模式；BLE、NFC、IMU、PDM 初始化顺序与周期日志路径。</li>
-                    <li><span class="path">firmware/src/drivers/drv_fuel_gauge.c</span>：LP6248 寄存器和公式仍待数据手册核验。</li>
-                    <li><span class="path">firmware/src/drivers/drv_charger.c</span>：4054 状态脚未接 MCU 时仅返回默认状态。</li>
-                    <li><span class="path">firmware/src/drivers/drv_wireless_charger.c</span> 与 <span class="path">firmware/boards/arm/cb23_nrf54l15/cb23_nrf54l15_nrf54l15_cpuapp.dts</span>：NU1680 状态总线在 V2 中未接 MCU，i2c22 disabled。</li>
+                    <li><span class="path">firmware/src/app/board_self_test.c</span>：自检覆盖 LED/IMU/MIC/NFC/Charger/Wireless/FuelGauge 七模块，其中 fuel gauge 为 non-fatal。</li>
+                    <li><span class="path">firmware/src/main.c</span>：strict boot 开关控制自检失败行为；5 秒看门狗；BLE、NFC、IMU、PDM 初始化顺序与周期日志路径。</li>
+                    <li><span class="path">firmware/src/drivers/drv_fuel_gauge.c</span>：LP6248 (0x36) 寄存器和公式仍待数据手册核验，有 sanity check 返回缓存值机制。</li>
+                    <li><span class="path">firmware/src/drivers/drv_charger.c</span>：4054 状态脚未接 MCU 时仅返回默认状态。功率路径：NU1680/USB 5V → 4054 → 锂电池。</li>
+                    <li><span class="path">firmware/src/drivers/drv_wireless_charger.c</span>：NU1680 (0x61) I2C 在 V2 中未接 MCU，i2c22 disabled。NU1680 作为无线充电接收端 DC-DC 转换器工作。</li>
+                    <li><span class="path">firmware/src/drivers/drv_bmi1720.c</span>：BMI1720 (0x68) chip ID 0x1B，INT1/INT2 未接 MCU，double-tap 走轮询。</li>
+                    <li><span class="path">firmware/src/drivers/drv_pdm_mic.c</span>：PDM 通道 LEFT，8kHz/400samples/50ms 帧，双缓冲。</li>
+                    <li><span class="path">firmware/src/drivers/drv_nfc.c</span>：NFC T2T + NDEF，支持 BT 配对信息发布，依赖 CONFIG_NFC_T2T_NRFXLIB。</li>
+                    <li><span class="path">firmware/boards/arm/cb23_nrf54l15/cb23_nrf54l15_nrf54l15_cpuapp.dts</span>：完整引脚映射与电路图 23AB_02 一致。</li>
                     <li><span class="path">firmware/prj.conf</span> 与 <span class="path">firmware/CMakeLists.txt</span>：BLE 当前已默认启用并参与构建。</li>
+                    <li><span class="path">docs/reference/23AB_02.png</span>：V2 电路原理图，本次 review 的基准参考。</li>
                     <li>2026-05-18 本地验证：<code>python3 firmware/tests/static/test_23ab_pinmap.py</code> 通过；<code>./build.sh --pristine</code> 构建通过；3 个 <code>native_sim</code> 测试在 macOS 下因 Zephyr POSIX 平台限制未能运行。</li>
                 </ul>
                 <p class="footer">

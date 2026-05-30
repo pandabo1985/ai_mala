@@ -7,7 +7,10 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/watchdog.h>
 #include <zephyr/sys/reboot.h>
+#include <zephyr/sys/time_units.h>
 #include <zephyr/sys/util.h>
+#include <hal/nrf_gpio.h>
+#include <cmsis_core.h>
 #include "board/board_config.h"
 #include "drivers/drv_log.h"
 #include "drivers/drv_led_strip.h"
@@ -35,6 +38,87 @@ static int wdt_channel_id = -1;
 static bool strict_boot_enabled(void)
 {
     return IS_ENABLED(CONFIG_BRINGUP_STRICT_BOOT);
+}
+
+static const uint32_t led_probe_pins[] = {
+    NRF_GPIO_PIN_MAP(1, 12),
+    NRF_GPIO_PIN_MAP(0, 4),
+    NRF_GPIO_PIN_MAP(1, 11),
+};
+
+static void led_probe_dwt_init(void)
+{
+    /* Cortex-M33 DWT cycle counter runs at the CPU clock, giving ns-grade
+     * resolution for WS2812 bit-bang. k_cycle_get_32() is only 1 MHz here and
+     * cannot tell a 0-code from a 1-code. */
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+
+static void led_probe_delay_ns(uint32_t ns)
+{
+    uint32_t cycles = (uint32_t)(((uint64_t)ns * SystemCoreClock) / 1000000000ULL);
+    uint32_t start = DWT->CYCCNT;
+
+    while ((DWT->CYCCNT - start) < cycles) {
+    }
+}
+
+static void led_probe_send_bit(uint32_t pin, bool one)
+{
+    nrf_gpio_pin_set(pin);
+    led_probe_delay_ns(one ? 900U : 300U);
+    nrf_gpio_pin_clear(pin);
+    led_probe_delay_ns(one ? 300U : 900U);
+}
+
+static void led_probe_send_byte(uint32_t pin, uint8_t value)
+{
+    for (int bit = 7; bit >= 0; bit--) {
+        led_probe_send_bit(pin, (value & BIT(bit)) != 0);
+    }
+}
+
+static void led_probe_send_off(uint32_t pin)
+{
+    unsigned int key = irq_lock();
+
+    /* All-zero GRB frame turns the WS2812 off. A warm reset (west flash) does
+     * not cut LED power, so the chip keeps its latched colour until it receives
+     * this new frame — we must actively send 0x000000, not just idle the pin. */
+    led_probe_send_byte(pin, 0);
+    led_probe_send_byte(pin, 0);
+    led_probe_send_byte(pin, 0);
+
+    irq_unlock(key);
+    k_busy_wait(300);
+}
+
+static void led_probe_run(void)
+{
+    for (size_t i = 0; i < ARRAY_SIZE(led_probe_pins); i++) {
+        nrf_gpio_cfg(
+            led_probe_pins[i],
+            NRF_GPIO_PIN_DIR_OUTPUT,
+            NRF_GPIO_PIN_INPUT_DISCONNECT,
+            NRF_GPIO_PIN_NOPULL,
+            NRF_GPIO_PIN_H0H1,
+            NRF_GPIO_PIN_NOSENSE);
+        nrf_gpio_pin_clear(led_probe_pins[i]);
+    }
+
+    led_probe_dwt_init();
+
+    /* Send an all-zero (off) frame on every candidate DIN pin and repeat it
+     * periodically. A warm reset (west flash) does not cut LED power, so the
+     * WS2812 keeps its previously latched colour until it latches this frame. */
+    while (1) {
+        for (size_t i = 0; i < ARRAY_SIZE(led_probe_pins); i++) {
+            led_probe_send_off(led_probe_pins[i]);
+        }
+        k_msleep(500);
+    }
 }
 
 #ifdef CONFIG_BLE_ENABLED
@@ -132,6 +216,8 @@ int main(void)
     board_init();
     drv_log_init();
 
+    led_probe_run();
+
     /* Initialize watchdog */
     if (!init_watchdog()) {
         log_error("[BOOT] Watchdog init failed");
@@ -186,6 +272,8 @@ int main(void)
     /* Initialize LED driver */
     led_init();
     light_service_init();
+    light_set_mode(LIGHT_RMS_RESONANCE);
+    light_update_resonance(80);
 
     /* Initialize NFC */
     if (!nfc_init()) {

@@ -12,3 +12,6 @@ CONFIG_SEGGER_RTT_BUFFER_SIZE_UP=4096
 
 # GPIO
 CONFIG_GPIO=y
+
+# nRF54L15 system timer is GRTC; start its syscounter at boot.
+CONFIG_NRF_GRTC_START_SYSCOUNTER=y
