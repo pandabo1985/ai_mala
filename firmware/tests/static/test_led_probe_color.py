@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the bring-up LED probe emits green in GRB order."""
+"""Validate the bring-up LED probe emits an off frame in GRB order."""
 
 from pathlib import Path
 import re
@@ -18,21 +18,21 @@ def fail(message: str) -> None:
 def main() -> None:
     source = MAIN_C.read_text()
     match = re.search(
-        r"static void led_probe_send_green\(uint32_t pin\)\s*\{(?P<body>.*?)\n\}",
+        r"static void led_probe_send_off\([^\)]*\)\s*\{(?P<body>.*?)\n\}",
         source,
         re.S,
     )
     if not match:
-        fail("main.c must define led_probe_send_green() for the startup probe")
+        fail("main.c must define led_probe_send_off() for the startup probe")
 
-    calls = re.findall(r"led_probe_send_byte\(pin,\s*(\d+)U?\)", match.group("body"))
-    if calls != ["255", "0", "0"]:
-        fail("LED probe must send GRB green bytes: 255, 0, 0")
+    calls = re.findall(r"led_probe_send_byte\([^,]+,\s*(\d+)U?\)", match.group("body"))
+    if calls != ["0", "0", "0"]:
+        fail("LED probe must send an off GRB frame: 0, 0, 0")
 
-    if "led_probe_send_green(led_probe_pins[i]);" not in source:
-        fail("led_probe_run() must call led_probe_send_green()")
+    if "led_probe_send_off(&led_probe_targets[i]);" not in source:
+        fail("led_probe_run() must call led_probe_send_off()")
 
-    print("PASS: LED probe color is green")
+    print("PASS: LED probe color is off")
 
 
 if __name__ == "__main__":

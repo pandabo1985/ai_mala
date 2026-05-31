@@ -40,11 +40,30 @@ static bool strict_boot_enabled(void)
     return IS_ENABLED(CONFIG_BRINGUP_STRICT_BOOT);
 }
 
-static const uint32_t led_probe_pins[] = {
-    NRF_GPIO_PIN_MAP(1, 12),
-    NRF_GPIO_PIN_MAP(0, 4),
-    NRF_GPIO_PIN_MAP(1, 11),
+typedef struct {
+    uint32_t pin;
+    NRF_GPIO_Type *port;
+    uint32_t mask;
+} led_probe_target_t;
+
+static led_probe_target_t led_probe_targets[] = {
+    { .pin = NRF_GPIO_PIN_MAP(1, 12) },
+    { .pin = NRF_GPIO_PIN_MAP(0, 4) },
+    { .pin = NRF_GPIO_PIN_MAP(1, 11) },
 };
+
+static uint32_t led_probe_t0h_cycles;
+static uint32_t led_probe_t0l_cycles;
+static uint32_t led_probe_t1h_cycles;
+static uint32_t led_probe_t1l_cycles;
+
+static uint32_t led_probe_ns_to_cycles(uint32_t ns)
+{
+    uint64_t scaled = ((uint64_t)ns * SystemCoreClock) + 999999999ULL;
+    uint32_t cycles = (uint32_t)(scaled / 1000000000ULL);
+
+    return cycles == 0U ? 1U : cycles;
+}
 
 static void led_probe_dwt_init(void)
 {
@@ -54,68 +73,79 @@ static void led_probe_dwt_init(void)
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CYCCNT = 0;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    led_probe_t0h_cycles = led_probe_ns_to_cycles(300U);
+    led_probe_t0l_cycles = led_probe_ns_to_cycles(900U);
+    led_probe_t1h_cycles = led_probe_ns_to_cycles(900U);
+    led_probe_t1l_cycles = led_probe_ns_to_cycles(300U);
 }
 
-static void led_probe_delay_ns(uint32_t ns)
+static void led_probe_wait_cycles(uint32_t cycles)
 {
-    uint32_t cycles = (uint32_t)(((uint64_t)ns * SystemCoreClock) / 1000000000ULL);
     uint32_t start = DWT->CYCCNT;
 
-    while ((DWT->CYCCNT - start) < cycles) {
+    while ((uint32_t)(DWT->CYCCNT - start) < cycles) {
     }
 }
 
-static void led_probe_send_bit(uint32_t pin, bool one)
+static void led_probe_send_bit(const led_probe_target_t *target, bool one)
 {
-    nrf_gpio_pin_set(pin);
-    led_probe_delay_ns(one ? 900U : 300U);
-    nrf_gpio_pin_clear(pin);
-    led_probe_delay_ns(one ? 300U : 900U);
+    target->port->OUTSET = target->mask;
+    led_probe_wait_cycles(one ? led_probe_t1h_cycles : led_probe_t0h_cycles);
+    target->port->OUTCLR = target->mask;
+    led_probe_wait_cycles(one ? led_probe_t1l_cycles : led_probe_t0l_cycles);
 }
 
-static void led_probe_send_byte(uint32_t pin, uint8_t value)
+static void led_probe_send_byte(const led_probe_target_t *target, uint8_t value)
 {
     for (int bit = 7; bit >= 0; bit--) {
-        led_probe_send_bit(pin, (value & BIT(bit)) != 0);
+        led_probe_send_bit(target, (value & BIT(bit)) != 0);
     }
 }
 
-static void led_probe_send_off(uint32_t pin)
+static void led_probe_send_off(const led_probe_target_t *target)
 {
     unsigned int key = irq_lock();
 
     /* All-zero GRB frame turns the WS2812 off. A warm reset (west flash) does
      * not cut LED power, so the chip keeps its latched colour until it receives
-     * this new frame — we must actively send 0x000000, not just idle the pin. */
-    led_probe_send_byte(pin, 0);
-    led_probe_send_byte(pin, 0);
-    led_probe_send_byte(pin, 0);
+     * this new frame - we must actively send 0x000000, not just idle the pin. */
+    led_probe_send_byte(target, 0);
+    led_probe_send_byte(target, 0);
+    led_probe_send_byte(target, 0);
 
     irq_unlock(key);
     k_busy_wait(300);
 }
 
-static void led_probe_run(void)
+static void led_probe_init_targets(void)
 {
-    for (size_t i = 0; i < ARRAY_SIZE(led_probe_pins); i++) {
+    for (size_t i = 0; i < ARRAY_SIZE(led_probe_targets); i++) {
+        uint32_t pin_number = led_probe_targets[i].pin;
+
+        led_probe_targets[i].port = nrf_gpio_pin_port_decode(&pin_number);
+        led_probe_targets[i].mask = BIT(pin_number);
         nrf_gpio_cfg(
-            led_probe_pins[i],
+            led_probe_targets[i].pin,
             NRF_GPIO_PIN_DIR_OUTPUT,
             NRF_GPIO_PIN_INPUT_DISCONNECT,
             NRF_GPIO_PIN_NOPULL,
             NRF_GPIO_PIN_H0H1,
             NRF_GPIO_PIN_NOSENSE);
-        nrf_gpio_pin_clear(led_probe_pins[i]);
+        led_probe_targets[i].port->OUTCLR = led_probe_targets[i].mask;
     }
+}
 
+static void led_probe_run(void)
+{
+    led_probe_init_targets();
     led_probe_dwt_init();
 
     /* Send an all-zero (off) frame on every candidate DIN pin and repeat it
      * periodically. A warm reset (west flash) does not cut LED power, so the
      * WS2812 keeps its previously latched colour until it latches this frame. */
     while (1) {
-        for (size_t i = 0; i < ARRAY_SIZE(led_probe_pins); i++) {
-            led_probe_send_off(led_probe_pins[i]);
+        for (size_t i = 0; i < ARRAY_SIZE(led_probe_targets); i++) {
+            led_probe_send_off(&led_probe_targets[i]);
         }
         k_msleep(500);
     }

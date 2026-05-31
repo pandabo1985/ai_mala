@@ -21,7 +21,7 @@
 
     rgb_led: led-strip {
         compatible = "cb23,onewire-led";
-        gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>; /* Diagnostic: older schematic notes LED_DOUT on P0.4 */
+        gpios = <&gpio1 12 GPIO_ACTIVE_HIGH>; /* 23AB_02 schematic: LED DIN net maps to P1.12 */
         chain-length = <1>;
         color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
         reset-delay-us = <250>;
